@@ -1,0 +1,136 @@
+// 天気予報（Open-Meteo）を取り、method.md の入力の形にする。
+// 取得は2回だけ（7地点をまとめて1回ずつ）:
+//   1) 気象庁モデル（jma_seamless）: 天気コード・最高最低・日降水量・降雪量・時間別の風（m/s）
+//   2) 標準の予報（best_match）: 日ごとの降水確率の最大（気象庁モデルには降水確率がないため）
+(function (root) {
+'use strict';
+const SPOT_COORDS = [
+  // [key, 緯度, 経度]（method.md のウェザーニュース地点ページと同じ）
+  ['otsuka',    34.878613, 135.645828],
+  ['shirokita', 34.7255,   135.538],
+  ['kizu',      34.745,    135.815],
+  ['hiyoshi',   35.155,    135.532],
+  ['biwako',    35.05,     135.93],
+  ['hikone',    35.281,    136.249],
+  ['uji',       34.925,    135.765],
+];
+const BASE = 'https://api.open-meteo.com/v1/forecast';
+const PAST_DAYS = 6, FORECAST_DAYS = 8;
+const WIND_DAYS_AHEAD = 3; // 時間別の風を使うのは今日から3日先まで（それより先は中間点、method.md と同じ扱い）
+const SNOW_MAIN = new Set([71, 73, 75, 77, 85, 86]);
+const RAINY = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
+
+function urls() {
+  const lat = SPOT_COORDS.map(s => s[1]).join(','), lon = SPOT_COORDS.map(s => s[2]).join(',');
+  const common = `latitude=${lat}&longitude=${lon}&timezone=Asia%2FTokyo&past_days=${PAST_DAYS}&forecast_days=${FORECAST_DAYS}`;
+  return {
+    jma: `${BASE}?${common}&models=jma_seamless&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum&hourly=wind_speed_10m&wind_speed_unit=ms`,
+    prob: `${BASE}?${common}&daily=precipitation_probability_max`,
+  };
+}
+
+// 日本時間の今日（YYYY-MM-DD）
+function todayJST(now) {
+  const p = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(now || new Date());
+  const g = t => p.find(x => x.type === t).value;
+  return `${g('year')}-${g('month')}-${g('day')}`;
+}
+function addDays(ymd, n) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.toISOString().slice(0, 10);
+}
+function dow(ymd) { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); }
+// 対象の週末: 今日が日曜なら今日だけ（土曜は過ぎたので出さない）、それ以外は次の土日
+function weekend(today) {
+  const w = dow(today);
+  if (w === 0) return {sat: addDays(today, -1), sun: today, satPast: true};
+  const sat = addDays(today, 6 - w);
+  return {sat, sun: addDays(sat, 1), satPast: false};
+}
+// 四捨五入（0.5は0から遠い方へ）。予報ページの整数表示に合わせるため
+const rnd = x => x == null ? null : Math.sign(x) * Math.round(Math.abs(x));
+const rnd10 = x => x == null ? null : Math.round(x / 10) * 10;
+
+// 気象庁の天気コードの形に直す（点数の決め方が「4xx=雪が主体」「雪まじり」の区別なので）
+function toWnCode(wmo, snowCm) {
+  if (wmo == null) return null;
+  if (SNOW_MAIN.has(wmo)) return 400;              // 雪が主体
+  const mix = snowCm != null && snowCm >= 0.1;     // 雪が少しでも降る予報
+  if (RAINY.has(wmo)) return mix ? 303 : 300;      // 雨（雨か雪）
+  if (wmo >= 2) return mix ? 204 : 200;            // くもり（くもり時々雪）
+  return mix ? 104 : 100;                           // 晴れ（晴れ時々雪）
+}
+
+function dayInput(j, p, idxOf, date, today) {
+  const i = idxOf[date];
+  if (i == null) return null;
+  const D = j.daily;
+  const prob = (ds) => { const k = (p && p.daily.time.indexOf(ds)); return k >= 0 ? rnd10(p.daily.precipitation_probability_max[k]) : null; };
+  const tmax = rnd(D.temperature_2m_max[i]), tmin = rnd(D.temperature_2m_min[i]);
+  if (tmax == null || tmin == null) return null;
+  // 8〜15時の最大風速
+  let wind = null;
+  if (date <= addDays(today, WIND_DAYS_AHEAD)) {
+    const H = j.hourly; let mx = null;
+    for (let h = 8; h <= 15; h++) {
+      const k = H.time.indexOf(`${date}T${String(h).padStart(2, '0')}:00`);
+      const v = k >= 0 ? H.wind_speed_10m[k] : null;
+      if (v != null && (mx == null || v > mx)) mx = v;
+    }
+    if (mx != null) wind = rnd(mx);
+  }
+  // 前4日: 過ぎた日はモデルの日降水量（mm）、今日以降は降水確率
+  const prev4 = [];
+  for (let k = 4; k >= 1; k--) {
+    const ds = addDays(date, -k), q = idxOf[ds];
+    if (ds < today && q != null && D.precipitation_sum[q] != null) prev4.push({mm: Math.round(D.precipitation_sum[q] * 10) / 10});
+    else {
+      const pr = prob(ds);
+      if (pr != null) prev4.push({prob: pr});
+      else prev4.push({mm: q != null && D.precipitation_sum[q] != null ? Math.round(D.precipitation_sum[q] * 10) / 10 : 0}); // 降水確率が取れないときは予報の雨量で代用
+    }
+  }
+  const q2 = idxOf[addDays(date, -2)];
+  const prev2 = (q2 != null && D.temperature_2m_max[q2] != null && D.temperature_2m_min[q2] != null)
+    ? {tmax: rnd(D.temperature_2m_max[q2]), tmin: rnd(D.temperature_2m_min[q2])} : undefined;
+  const wmo = D.weather_code[i];
+  let pr = prob(date), probMissing = false;
+  if (pr == null) { pr = 40; probMissing = true; }
+  const out = {code: toWnCode(wmo, D.snowfall_sum ? D.snowfall_sum[i] : null), wmo, tmax, tmin, prob: pr, wind_max: wind, prev4};
+  if (prev2) out.prev2 = prev2;
+  if (probMissing) out.prob_missing = true;
+  return out;
+}
+
+// 2つの応答（7地点の配列）から score.js の入力を作る
+function buildInput(jmaList, probList, today, fetchedLabel) {
+  const wk = weekend(today);
+  const spots = {};
+  SPOT_COORDS.forEach(([key], n) => {
+    const j = jmaList[n], p = probList ? probList[n] : null;
+    const idxOf = {}; j.daily.time.forEach((t, i) => { idxOf[t] = i; });
+    const v = {};
+    if (!wk.satPast) { const s = dayInput(j, p, idxOf, wk.sat, today); if (s) v.sat = s; }
+    const u = dayInput(j, p, idxOf, wk.sun, today); if (u) v.sun = u;
+    if (key === 'hiyoshi') v.storage_drop = null; // 貯水率は取れないので減点なし
+    if (v.sat || v.sun) spots[key] = v;
+  });
+  return {weekend: `${wk.sat}/${wk.sun.slice(8)}`, saturday: wk.sat, sat_past: wk.satPast, fetched: fetchedLabel, spots};
+}
+
+async function fetchAll(signal) {
+  const u = urls();
+  const get = async (url) => {
+    const r = await fetch(url, {cache: 'no-store', signal});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    return Array.isArray(j) ? j : [j];
+  };
+  const [jma, prob] = await Promise.all([get(u.jma), get(u.prob).catch(() => null)]);
+  return {jma, prob};
+}
+
+const api = {SPOT_COORDS, urls, todayJST, addDays, weekend, toWnCode, dayInput, buildInput, fetchAll, WIND_DAYS_AHEAD};
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.WkForecast = api;
+})(typeof self !== 'undefined' ? self : this);

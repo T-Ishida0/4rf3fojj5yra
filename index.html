@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>週末指数</title>
+<meta name="description" content="7か所の週末の指数を、開くたびに最新の予報で計算します。">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b1433">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="週末指数">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--land:#17224f;--edge:#33427a;--lake:#0e1d47;--ink:#eef2ff;--dim:#a9b3d6;--panel:#121c44;--line:#2a376c;--hi:#e8452c;--mid:#f7e463;--low:#3b4fd8;--teal:#4fc1c6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0px)}
+h1,h2,.num{font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.band{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:10px}
+.app{margin:0;font-size:15px;font-weight:700;color:var(--teal);letter-spacing:0}
+h2#lead{margin:4px 0 4px;font-size:clamp(26px,6.4vw,44px);line-height:1.1;font-weight:800}
+.meta{margin:0;color:var(--dim);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{font:inherit;font-weight:600;color:var(--dim);background:none;border:0;border-radius:999px;min-height:40px;padding:0 16px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible,li:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px}
+main,.hw{max-width:1240px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}}
+.mapwrap{position:relative;border-radius:16px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
+.mapwrap svg{display:block;width:100%;height:auto}
+.land{fill:var(--land);stroke:var(--edge);stroke-width:1.4;stroke-linejoin:round}
+.lake{fill:var(--lake);stroke:var(--teal);stroke-opacity:.55;stroke-width:1.6}
+.plab{fill:#6f7cb0;font-size:26px;font-weight:600}
+.lklab{fill:var(--teal);fill-opacity:.8;font-size:24px;font-weight:600}
+.town circle{fill:var(--dim)}
+.town text{fill:var(--dim);font-size:24px}
+.home circle{fill:var(--bg);stroke:var(--teal);stroke-width:4}
+.home text{fill:var(--teal);font-size:24px;font-weight:700}
+.mk{position:absolute;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;border:2px solid #fff;font:800 16px/36px sans-serif;text-align:center;cursor:pointer;padding:0;box-shadow:0 3px 8px rgba(0,0,0,.45)}
+.mk.sel{outline:3px solid var(--ink);outline-offset:3px}
+.mk span{position:absolute;white-space:nowrap;font:600 13px/1.2 "Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg);pointer-events:none}
+.mk.b span{top:42px;left:50%;transform:translateX(-50%)}
+.mk.t span{bottom:42px;left:50%;transform:translateX(-50%)}
+.mk.l span{right:44px;top:50%;transform:translateY(-50%)}
+.mk.r span{left:44px;top:50%;transform:translateY(-50%)}
+.c-hi{background:var(--hi);color:#fff}.c-mid{background:var(--mid);color:#0b1433}.c-low{background:var(--low);color:#fff}
+.legend{display:grid;grid-template-columns:3fr 2fr 2fr;margin-top:10px;font-size:13px;font-weight:600;border-radius:8px;overflow:hidden}
+.legend div{padding:6px 8px}
+.legend .c-low{text-align:left}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h3{margin:0;font-size:22px;line-height:1.2}
+.big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 2px}
+.big .num{font-size:52px;font-weight:800;line-height:1}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+.days{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.days div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--dim)}
+.days div.on{border-color:var(--ink);color:var(--ink)}
+.days b{font-size:20px;font-family:sans-serif;color:var(--ink)}
+.items{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.items li{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px}
+.track{height:10px;background:#0b1433;border-radius:5px;overflow:hidden}
+.fill{height:100%;background:var(--teal);border-radius:5px}
+.items .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim)}
+.wx{margin:12px 0 0;font-size:14px;color:var(--dim)}
+.notes{margin:10px 0 0;padding-left:1.2em;font-size:14px}
+.notes li.warn{color:var(--mid)}
+.rank{margin:22px 0 0}
+.rank h2{font-size:22px;margin:0 0 8px}
+.rank ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rank li{display:grid;grid-template-columns:2em minmax(0,1fr) 3em;gap:10px;align-items:center;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;cursor:pointer;min-height:44px}
+.rank li.sel{border-color:var(--ink)}
+.rank .nm{font-weight:600}
+.rank .sub{font-size:13px;color:var(--dim)}
+.rank .sc{font:800 22px sans-serif;text-align:right}
+.rank .rb{height:6px;border-radius:3px;margin-top:4px}
+.foot{color:var(--dim);font-size:13px;padding-block:22px 28px}
+.err{color:var(--mid)}
+.rl{font:inherit;font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
+.rl:disabled{opacity:.5}
+.seg button:disabled{opacity:.35;cursor:default}
+.stale{color:var(--mid);font-weight:600}
+.foot a{color:var(--teal)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="hw">
+<p class="app">週末指数</p>
+<h2 id="lead">最新の予報を取得しています</h2>
+<p class="meta" id="meta"></p>
+<div class="bar">
+<div class="seg" role="group" aria-label="表示する日">
+<button id="m-best" aria-pressed="true">良い方の日</button><button id="m-sat" aria-pressed="false">土曜</button><button id="m-sun" aria-pressed="false">日曜</button>
+</div>
+<button id="reload" class="rl" type="button">予報を取り直す</button>
+</div>
+</div>
+</header>
+<main class="band">
+<div class="grid">
+<section>
+<div class="mapwrap" id="map">
+<svg viewBox="0 0 1000 935" role="img" aria-label="大阪・京都・滋賀の地図と7つの地点">
+<path class="land" d="M-40.0,-40.0L138.4,-40.0L134.5,-33.1L136.7,-25.6L142.5,-22.7L176.2,-22.4L179.6,-19.8L191.2,-18.4L199.7,-10.7L208.3,-16.5L220.2,-14.0L224.5,-9.8L228.2,-14.3L236.0,-12.6L252.3,-5.3L257.3,-8.8L268.7,0.2L275.6,2.3L278.1,4.8L285.5,4.4L292.6,12.0L319.9,21.1L331.1,13.7L334.6,7.7L337.1,7.7L338.8,6.1L345.8,10.4L357.7,11.4L362.5,5.7L362.6,2.2L367.6,2.0L382.5,8.5L387.5,4.6L390.2,5.7L391.9,5.1L391.6,8.7L386.9,20.1L403.8,25.6L417.7,48.2L420.1,50.4L435.1,57.0L437.8,67.6L441.1,70.2L442.5,77.7L447.1,80.7L447.4,91.5L458.8,108.9L462.9,111.3L468.1,109.3L470.3,106.1L478.0,103.3L482.1,95.1L487.3,92.0L489.8,100.0L484.9,107.8L483.7,113.4L477.8,119.7L473.0,128.9L473.1,134.5L470.2,138.7L471.9,141.0L463.9,154.4L461.9,154.4L465.2,162.8L464.7,174.3L456.5,180.9L459.4,195.1L463.0,201.7L469.2,224.2L468.9,234.4L470.6,236.3L472.2,246.9L476.7,258.0L484.9,260.4L484.8,268.4L477.1,284.1L480.2,297.4L476.9,313.0L474.7,319.9L472.7,319.7L469.7,335.8L463.1,349.5L467.5,355.2L465.3,365.0L459.0,375.0L463.3,390.9L460.3,398.8L452.4,398.4L441.5,407.6L443.4,415.7L450.1,421.0L454.8,431.7L454.0,438.5L461.1,438.5L462.4,450.9L451.8,451.8L447.2,448.1L446.7,450.8L452.3,456.6L460.2,455.5L462.9,463.4L462.8,468.5L459.6,466.7L454.0,479.0L472.1,480.2L478.0,479.2L478.6,487.6L484.5,488.5L484.6,495.8L481.4,505.5L485.2,508.4L494.9,523.2L501.9,525.2L505.4,528.2L508.7,535.8L506.6,542.2L509.4,553.1L501.9,562.7L498.4,571.6L501.0,583.7L492.0,593.6L497.0,605.6L496.2,607.4L501.9,611.9L517.7,619.4L519.1,623.6L516.0,628.0L529.8,634.8L539.4,631.0L545.7,619.0L556.7,618.4L564.5,612.4L567.7,612.4L573.1,606.3L575.0,606.2L574.9,623.5L577.7,625.8L576.0,645.4L581.5,658.0L580.5,660.1L594.3,656.6L597.2,657.5L599.1,662.1L608.3,667.9L607.1,677.4L620.0,675.4L623.6,673.2L639.9,668.9L643.6,671.8L640.7,679.8L643.3,690.6L645.5,693.2L651.6,694.3L656.7,690.6L667.2,699.0L668.2,702.3L666.9,708.0L658.0,710.8L649.4,726.3L650.3,733.0L655.2,730.6L657.5,736.1L661.5,738.3L659.9,741.3L660.7,747.5L664.7,751.4L673.9,754.7L668.6,782.9L671.5,784.7L678.5,784.0L678.6,788.0L681.5,794.2L689.0,801.7L697.0,807.3L683.7,810.3L680.3,829.1L673.8,836.4L669.1,839.4L668.6,849.1L658.9,846.2L653.2,847.1L650.1,837.7L644.2,835.1L638.5,839.6L630.4,841.2L629.3,838.4L623.3,837.5L622.2,821.2L620.4,814.1L612.1,804.0L609.3,803.2L605.8,804.6L602.5,802.1L594.5,804.9L590.4,795.2L579.5,802.9L577.4,807.8L571.2,805.3L567.0,807.9L558.9,804.8L556.8,800.2L561.9,788.0L562.2,783.9L558.9,782.4L554.1,788.0L548.5,788.0L545.9,795.5L533.4,816.0L530.0,816.3L521.3,845.9L517.0,840.7L512.6,839.5L508.9,841.0L506.9,839.5L500.2,842.7L493.4,847.3L493.5,848.3L477.2,849.4L477.4,847.5L467.1,842.2L453.8,839.7L447.7,841.7L442.8,838.9L436.8,838.0L438.1,835.9L432.1,833.8L429.2,829.0L425.0,828.0L421.9,830.1L417.9,825.8L402.0,826.7L397.7,824.6L388.3,824.1L380.6,820.8L377.8,821.5L379.5,811.6L371.1,803.2L368.9,796.9L357.8,792.6L357.8,786.0L354.7,786.1L349.4,756.0L360.6,743.3L363.3,735.7L367.5,729.4L366.7,721.6L360.4,712.4L357.0,704.5L351.9,697.8L345.2,697.4L332.2,675.0L329.6,666.8L322.7,660.4L314.4,664.7L309.0,654.5L313.1,648.4L310.5,647.7L309.4,638.7L300.3,633.6L301.1,626.3L297.4,621.7L300.3,613.2L293.3,603.8L292.4,599.1L283.7,592.0L281.3,593.3L280.4,591.1L279.3,592.3L270.1,585.5L264.5,585.2L263.7,575.6L268.3,575.6L266.3,567.4L258.3,558.7L255.7,556.8L252.0,556.6L245.4,551.6L242.2,553.2L238.2,551.6L229.8,560.3L212.7,561.0L215.9,550.6L218.4,551.6L225.2,542.8L225.2,539.1L230.1,522.7L231.5,522.7L231.0,517.7L226.5,504.8L221.8,506.5L216.4,505.0L207.4,507.2L204.4,510.7L202.1,510.0L194.8,498.4L184.4,504.3L181.6,509.9L184.2,518.3L188.3,518.4L189.7,525.0L176.9,528.7L174.0,527.8L172.0,539.0L166.8,548.0L167.8,554.5L173.7,542.6L175.9,545.2L172.5,553.9L175.1,553.6L182.1,546.7L191.5,549.3L192.2,566.8L183.2,575.9L172.9,574.5L163.5,576.6L160.3,574.1L153.7,575.1L150.8,577.5L144.7,571.6L146.3,565.1L132.8,560.0L128.6,554.8L124.4,553.9L120.4,540.4L111.4,537.6L103.0,544.6L95.8,543.1L94.1,537.8L86.2,533.2L91.8,524.2L86.1,516.3L87.6,512.9L92.1,510.7L90.8,513.6L95.8,509.5L94.6,509.7L88.5,491.7L90.2,488.7L98.7,483.5L93.0,478.0L89.5,477.1L87.2,474.4L76.9,474.5L64.6,466.9L55.5,464.7L38.4,456.8L24.5,464.6L18.8,463.4L10.5,453.3L3.3,458.9L-3.0,453.6L-5.4,455.7L-11.5,453.2L-19.0,454.4L-23.5,440.2L-19.4,427.4L-21.1,420.3L-25.3,411.9L-31.1,408.7L-33.2,397.9L-30.0,390.8L-24.8,388.7L-25.3,383.2L-13.6,373.5L-6.7,371.8L-0.9,368.7L-1.2,362.2L0.7,355.2L3.3,351.4L0.7,346.7L-9.3,340.2L-12.2,341.4L-12.0,328.3L-7.4,323.5L-14.8,313.0L-11.0,304.0L-11.3,300.3L-28.8,299.8L-32.1,295.8L-40.0,295.9L-40.0,-40.0ZM797.9,-40.0L1040.0,-40.0L1040.0,530.5L1035.1,543.1L1037.0,547.6L1033.8,552.7L1033.8,561.9L1037.1,565.8L1033.8,566.8L1028.3,570.9L1028.7,579.1L1026.0,584.1L1027.2,591.0L1023.1,590.9L1018.2,596.7L1010.2,599.4L1005.9,603.6L999.2,603.5L983.8,611.9L979.3,610.7L971.2,615.3L970.4,623.0L960.9,630.0L957.8,628.6L947.9,635.8L939.9,636.0L933.0,630.9L921.6,644.2L904.6,652.2L890.3,649.6L887.8,647.6L879.0,647.8L872.0,645.0L870.4,642.1L865.3,642.2L856.6,638.1L853.9,638.6L842.2,633.2L837.0,625.5L831.6,625.9L828.6,622.5L829.1,615.0L814.1,613.2L805.9,617.2L794.8,620.3L783.7,612.6L779.4,618.5L777.4,619.4L769.0,612.1L767.9,613.0L764.6,607.5L762.3,607.5L760.2,603.5L759.6,598.0L756.0,595.0L750.1,598.6L740.0,611.9L736.5,612.7L730.9,609.8L729.5,615.9L732.7,621.0L728.9,626.3L745.6,635.9L759.7,636.1L762.1,634.1L765.1,634.9L767.9,632.7L772.0,636.5L769.2,641.8L773.0,647.0L767.9,649.3L761.7,655.1L757.9,654.6L752.4,659.8L750.6,671.3L748.0,674.7L743.3,676.6L738.3,675.6L735.0,679.8L729.5,678.6L733.2,685.5L731.5,689.6L738.3,702.8L734.4,709.2L732.0,712.6L725.3,716.6L718.4,716.9L714.3,721.6L705.7,725.2L705.1,727.0L703.7,727.5L698.7,722.7L693.1,728.5L687.3,726.1L677.5,735.4L672.5,735.4L666.3,739.3L657.5,736.1L655.2,730.6L650.3,733.0L649.4,726.3L658.0,710.8L666.9,708.0L668.2,702.3L667.2,699.0L656.7,690.6L651.6,694.3L645.5,693.2L643.3,690.6L640.7,679.8L643.6,671.8L639.9,668.9L623.6,673.2L620.0,675.4L607.1,677.4L608.3,667.9L599.1,662.1L597.2,657.5L594.3,656.6L580.5,660.1L581.5,658.0L576.0,645.4L577.7,625.8L574.9,623.5L575.0,606.2L573.1,606.3L567.7,612.4L564.5,612.4L556.7,618.4L545.7,619.0L539.4,631.0L529.8,634.8L516.0,628.0L519.1,623.6L517.7,619.4L501.9,611.9L496.2,607.4L497.0,605.6L492.0,593.6L501.0,583.7L498.4,571.6L501.9,562.7L509.4,553.1L506.6,542.2L508.7,535.8L505.4,528.2L501.9,525.2L494.9,523.2L485.2,508.4L481.4,505.5L484.6,495.8L484.5,488.5L478.6,487.6L478.0,479.2L472.1,480.2L454.0,479.0L459.6,466.7L462.8,468.5L462.9,463.4L460.2,455.5L452.3,456.6L446.7,450.8L447.2,448.1L451.8,451.8L462.4,450.9L461.1,438.5L454.0,438.5L454.8,431.7L450.1,421.0L443.4,415.7L441.5,407.6L452.4,398.4L460.3,398.8L463.3,390.9L459.0,375.0L465.3,365.0L467.5,355.2L463.1,349.5L469.7,335.8L472.7,319.7L474.7,319.9L476.9,313.0L480.2,297.4L477.1,284.1L484.8,268.4L484.9,260.4L476.7,258.0L472.2,246.9L470.6,236.3L468.9,234.4L469.2,224.2L463.0,201.7L459.4,195.1L456.5,180.9L464.7,174.3L465.2,162.8L461.9,154.4L463.9,154.4L471.9,141.0L470.2,138.7L473.1,134.5L473.0,128.9L477.8,119.7L483.7,113.4L484.9,107.8L489.8,100.0L487.3,92.0L482.1,95.1L478.0,103.3L470.3,106.1L468.1,109.3L462.9,111.3L458.8,108.9L447.4,91.5L447.1,80.7L442.5,77.7L441.1,70.2L437.8,67.6L435.1,57.0L420.1,50.4L417.7,48.2L403.8,25.6L386.9,20.1L391.6,8.7L391.9,5.1L396.1,-3.2L400.1,-7.1L403.0,-16.3L411.0,-23.1L415.6,-25.1L415.4,-34.6L421.7,-35.0L425.5,-32.6L433.1,-32.8L435.6,-40.0L434.0,-40.0L797.9,-40.0ZM-31.1,408.7L-25.3,411.9L-21.1,420.3L-19.4,427.4L-23.5,440.2L-19.0,454.4L-11.5,453.2L-5.4,455.7L-3.0,453.6L3.3,458.9L10.5,453.3L18.8,463.4L24.5,464.6L38.4,456.8L55.5,464.7L64.6,466.9L76.9,474.5L87.2,474.4L89.5,477.1L93.0,478.0L97.2,481.4L98.7,483.5L90.2,488.7L88.5,491.7L94.6,509.7L95.8,509.5L90.8,513.6L92.1,510.7L87.6,512.9L86.1,516.3L91.8,524.2L86.2,533.2L94.1,537.8L95.8,543.1L103.0,544.6L111.4,537.6L120.4,540.4L124.4,553.9L128.6,554.8L132.8,560.0L146.3,565.1L144.7,571.6L150.8,577.5L153.7,575.1L160.3,574.1L163.5,576.6L172.9,574.5L183.2,575.9L192.2,566.8L191.5,549.3L182.1,546.7L175.1,553.6L172.5,553.9L175.9,545.2L173.7,542.6L167.8,554.5L166.8,548.0L172.0,539.0L174.0,527.8L176.9,528.7L189.7,525.0L188.3,518.4L184.2,518.3L181.6,509.9L184.4,504.3L194.8,498.4L202.1,510.0L204.4,510.7L207.4,507.2L216.4,505.0L221.8,506.5L226.5,504.8L231.0,517.7L231.5,522.7L230.1,522.7L225.2,539.1L225.2,542.8L218.4,551.6L215.9,550.6L212.7,561.0L229.8,560.3L238.2,551.6L242.2,553.2L245.4,551.6L252.0,556.6L255.7,556.8L258.3,558.7L266.3,567.4L268.3,575.6L263.7,575.6L264.5,585.2L270.1,585.5L279.3,592.3L280.4,591.1L281.3,593.3L283.7,592.0L292.4,599.1L293.3,603.8L300.3,613.2L297.4,621.7L301.1,626.3L300.3,633.6L309.4,638.7L310.5,647.7L313.1,648.4L309.0,654.5L314.4,664.7L322.7,660.4L329.6,666.8L332.2,675.0L345.2,697.4L351.9,697.8L357.0,704.5L360.4,712.4L366.7,721.6L367.5,729.4L363.3,735.7L360.6,743.3L349.4,756.0L341.5,760.5L330.8,751.6L326.3,764.2L328.7,764.0L328.1,777.0L329.3,788.0L326.1,794.2L321.2,791.5L317.4,792.7L317.8,797.3L315.4,800.4L323.2,826.1L306.2,840.9L301.8,842.5L290.1,855.0L290.0,867.4L294.4,876.8L295.5,884.1L291.1,896.3L288.7,899.3L288.1,907.0L282.0,918.3L278.6,941.0L279.9,943.8L276.2,955.8L274.9,968.0L271.7,972.1L266.3,975.0L304.7,975.0L-40.0,975.0L70.6,975.0L25.0,975.0L49.5,975.0L39.4,975.0L39.5,973.1L24.9,973.0L24.9,962.3L27.8,963.7L28.4,970.1L35.0,970.0L35.0,967.6L32.1,966.2L32.1,964.1L33.7,964.5L33.3,958.7L43.9,953.1L45.6,963.5L46.5,965.5L50.2,967.9L51.2,947.1L56.9,949.0L56.0,941.7L51.4,941.9L50.5,936.3L50.2,933.5L52.9,932.5L50.8,933.6L51.6,940.9L54.0,940.5L53.3,934.6L54.9,934.3L54.0,928.2L53.3,926.3L46.6,929.2L44.7,928.0L48.5,926.3L46.3,925.3L42.4,927.1L37.6,924.6L41.3,922.7L39.7,921.1L35.3,923.1L31.3,920.9L27.8,922.1L27.2,920.5L30.6,919.4L29.8,915.8L25.0,912.8L20.6,917.9L21.7,908.9L19.2,909.7L16.9,919.2L15.2,920.0L17.5,907.1L25.2,904.5L28.0,898.9L26.0,901.6L18.6,904.6L18.1,897.9L19.7,895.3L18.9,891.6L10.5,895.0L8.7,893.6L9.4,890.3L20.5,887.2L17.2,877.7L25.4,866.0L14.7,874.4L8.6,868.8L3.0,866.0L11.0,856.4L25.7,849.5L29.3,844.6L50.0,831.6L48.1,819.1L49.9,813.9L59.7,812.0L63.7,814.0L62.4,812.1L63.1,790.4L60.6,790.7L59.4,788.0L59.8,779.5L54.4,781.3L52.3,769.6L47.2,768.3L48.2,760.0L44.0,739.0L41.2,737.9L31.1,724.1L24.9,724.8L16.7,702.0L22.9,693.2L25.4,679.8L17.8,659.7L21.6,660.3L31.8,655.2L32.3,649.3L42.2,613.6L47.4,603.4L47.4,599.4L40.2,602.5L35.0,607.5L32.6,607.4L33.7,603.5L28.5,589.5L21.5,588.8L19.4,586.0L23.3,583.5L25.5,580.3L40.4,571.6L54.4,571.6L59.0,573.7L63.6,573.8L69.3,571.6L71.4,564.7L71.1,560.1L65.3,562.9L55.0,557.3L44.4,546.4L41.8,548.7L38.0,548.3L19.4,553.4L18.2,544.1L12.9,545.4L9.8,544.0L12.3,542.6L11.5,541.3L-3.8,540.0L-8.2,543.6L-13.6,536.4L-15.5,527.7L-18.4,525.5L-25.2,524.9L-30.0,527.6L-37.3,524.7L-40.0,526.7L-40.0,401.5L-40.0,406.1L-36.0,409.7L-31.1,408.7ZM10.3,910.4L-14.1,905.6L-12.9,899.0L2.6,891.8L9.9,897.7L11.6,901.8L10.3,910.4ZM-8.4,932.1L-22.4,931.1L-28.9,919.5L-21.9,909.0L-0.4,913.1L4.8,917.3L-0.2,923.5L-6.1,927.8L-8.5,926.1L-8.4,932.1ZM23.6,958.5L21.9,953.5L11.0,953.4L7.9,948.8L15.7,941.8L13.0,938.8L4.7,946.2L-1.5,946.4L-1.5,937.2L17.3,928.9L25.6,931.7L34.4,929.9L41.9,933.5L44.5,950.2L33.8,955.3L23.6,958.5ZM18.6,972.9L18.1,971.3L2.8,971.3L-0.7,960.1L19.6,961.5L21.6,970.1L20.3,972.9L18.6,972.9ZM1040.0,133.1L1040.0,975.0L1040.0,967.6L1040.0,975.0L1040.0,972.9L1040.0,975.0L482.0,975.0L881.9,975.0L687.5,975.0L693.3,975.0L702.8,966.1L704.4,961.6L710.0,958.8L714.9,944.3L715.4,939.5L707.0,920.3L705.6,921.2L700.4,918.9L693.5,919.3L681.1,909.1L681.2,904.8L684.4,907.6L705.9,919.3L712.1,913.8L719.9,910.4L720.7,906.3L725.6,901.3L725.3,896.3L729.2,888.0L724.2,879.7L717.8,860.3L702.1,857.6L699.8,854.5L696.4,853.3L695.0,850.5L705.5,846.1L712.8,839.4L709.9,832.7L710.4,827.6L706.2,823.2L697.0,807.3L689.0,801.7L681.5,794.2L678.6,788.0L678.5,784.0L671.5,784.7L668.6,782.9L673.9,754.7L664.7,751.4L660.7,747.5L659.9,741.3L661.7,737.9L666.3,739.3L672.5,735.4L677.5,735.4L687.3,726.1L693.1,728.5L698.7,722.7L703.7,727.5L705.1,727.0L705.7,725.2L714.3,721.6L718.4,716.9L725.3,716.6L732.0,712.6L734.4,709.2L738.3,702.8L731.5,689.6L733.2,685.5L729.5,678.6L735.0,679.8L738.3,675.6L743.3,676.6L748.0,674.7L750.6,671.3L752.4,659.8L757.9,654.6L761.7,655.1L767.9,649.3L773.0,647.0L769.2,641.8L772.0,636.5L767.9,632.7L765.1,634.9L762.1,634.1L759.7,636.1L745.6,635.9L728.9,626.3L732.7,621.0L729.5,615.9L730.9,609.8L736.5,612.7L740.0,611.9L750.1,598.6L756.0,595.0L759.6,598.0L760.2,603.5L762.3,607.5L764.6,607.5L767.9,613.0L769.0,612.1L777.4,619.4L779.4,618.5L783.7,612.6L794.8,620.3L805.9,617.2L814.1,613.2L829.1,615.0L828.6,622.5L831.6,625.9L837.0,625.5L842.2,633.2L853.9,638.6L856.6,638.1L865.3,642.2L870.4,642.1L872.0,645.0L879.0,647.8L887.8,647.6L890.3,649.6L904.6,652.2L921.6,644.2L933.0,630.9L939.9,636.0L947.9,635.8L957.8,628.6L960.9,630.0L970.4,623.0L971.2,615.3L979.3,610.7L983.8,611.9L999.2,603.5L1005.9,603.6L1010.2,599.4L1018.2,596.7L1023.1,590.9L1027.2,591.0L1026.0,584.1L1028.7,579.1L1028.3,570.9L1033.8,566.8L1037.1,565.8L1033.8,561.9L1033.8,552.7L1037.0,547.6L1035.1,543.1L1040.0,530.5L1040.0,133.1ZM-40.0,-40.0L-40.0,295.9L-32.1,295.8L-28.8,299.8L-11.3,300.3L-11.0,304.0L-14.8,313.0L-7.4,323.5L-12.0,328.3L-12.2,341.4L-9.3,340.2L0.7,346.7L3.3,351.4L0.7,355.2L-1.2,362.2L-0.9,368.7L-6.7,371.8L-13.6,373.5L-25.3,383.2L-24.8,388.7L-30.0,390.8L-33.2,397.9L-31.1,408.7L-36.0,409.7L-40.0,406.1L-40.0,401.5L-40.0,526.7L-37.3,524.7L-30.0,527.6L-25.2,524.9L-18.4,525.5L-15.5,527.7L-13.6,536.4L-8.2,543.6L-3.8,540.0L11.5,541.3L12.3,542.6L9.8,544.0L12.9,545.4L18.2,544.1L19.4,553.4L38.0,548.3L41.8,548.7L44.4,546.4L55.0,557.3L65.3,562.9L71.1,560.1L71.4,564.7L69.3,571.6L63.6,573.8L59.0,573.7L54.4,571.6L40.4,571.6L25.5,580.3L23.3,583.5L19.4,586.0L21.5,588.8L28.5,589.5L33.7,603.5L32.6,607.4L35.0,607.5L40.2,602.5L47.4,599.4L47.4,603.4L42.2,613.6L32.3,649.3L31.8,655.2L21.6,660.3L17.8,659.7L25.4,679.8L22.9,693.2L16.7,702.0L24.9,724.8L31.1,724.1L41.2,737.9L44.0,739.0L48.2,760.0L47.2,768.3L52.3,769.6L54.4,781.3L59.8,779.5L59.4,788.0L60.6,790.7L63.1,790.4L62.4,812.1L63.7,814.0L59.7,812.0L49.9,813.9L48.1,819.1L50.0,831.6L29.3,844.6L25.7,849.5L11.0,856.4L3.0,866.0L-8.4,883.1L-25.3,887.6L-27.8,885.0L-19.2,880.2L-7.8,880.3L-6.2,875.5L-8.0,874.0L-7.8,872.5L1.3,858.2L-7.3,855.8L-6.4,860.9L-11.1,867.6L-17.7,865.4L-20.2,868.6L-24.0,867.3L-26.3,873.8L-24.8,875.8L-30.6,882.1L-33.6,878.9L-27.9,866.1L-33.6,861.8L-37.2,865.5L-36.2,866.5L-34.8,865.2L-33.4,867.0L-39.1,872.3L-40.0,855.6L-38.6,850.4L-39.1,849.0L-40.0,849.6L-40.0,823.5L-40.0,953.9L-40.0,-40.0ZM897.6,-40.0L434.0,-40.0L435.6,-40.0L433.1,-32.8L425.5,-32.6L421.7,-35.0L415.4,-34.6L415.6,-25.1L411.0,-23.1L403.0,-16.3L400.1,-7.1L396.1,-3.2L391.9,5.1L390.2,5.7L387.5,4.6L382.5,8.5L367.6,2.0L362.6,2.2L362.5,5.7L357.7,11.4L345.8,10.4L338.8,6.1L337.1,7.7L334.6,7.7L331.1,13.7L319.9,21.1L292.6,12.0L285.5,4.4L278.1,4.8L275.6,2.3L268.7,0.2L257.3,-8.8L252.3,-5.3L236.0,-12.6L228.2,-14.3L224.5,-9.8L220.2,-14.0L208.3,-16.5L199.7,-10.7L191.2,-18.4L179.6,-19.8L176.2,-22.4L142.5,-22.7L136.7,-25.6L134.5,-33.1L138.4,-40.0L52.1,-40.0L897.6,-40.0ZM331.5,751.6L341.5,760.5L349.4,756.0L354.7,786.1L357.8,786.0L357.8,792.6L368.9,796.9L371.1,803.2L379.5,811.6L377.8,821.5L380.6,820.8L388.3,824.1L397.7,824.6L402.0,826.7L417.9,825.8L421.9,830.1L425.0,828.0L429.2,829.0L432.1,833.8L438.1,835.9L436.8,838.0L442.8,838.9L447.7,841.7L453.8,839.7L467.1,842.2L477.4,847.5L477.2,849.4L493.5,848.3L493.4,847.3L500.2,842.7L506.9,839.5L508.9,841.0L512.6,839.5L517.0,840.7L521.3,845.9L530.0,816.3L533.4,816.0L545.9,795.5L548.5,788.0L554.1,788.0L558.9,782.4L562.2,783.9L561.9,788.0L556.8,800.2L558.9,804.8L567.0,807.9L571.2,805.3L577.4,807.8L579.5,802.9L590.4,795.2L594.5,804.9L602.5,802.1L605.8,804.6L609.3,803.2L612.1,804.0L620.4,814.1L622.2,821.2L623.3,837.5L629.3,838.4L630.4,841.2L638.5,839.6L644.2,835.1L650.1,837.7L653.2,847.1L658.9,846.2L668.6,849.1L669.1,839.4L673.8,836.4L680.3,829.1L683.7,810.3L697.0,807.3L706.2,823.2L710.4,827.6L709.9,832.7L712.8,839.4L705.5,846.1L695.0,850.5L696.4,853.3L699.8,854.5L702.1,857.6L717.8,860.3L724.2,879.7L729.2,888.0L725.3,896.3L725.6,901.3L720.7,906.3L719.9,910.4L712.1,913.8L705.9,919.3L684.4,907.6L681.2,904.8L681.1,909.1L693.5,919.3L700.4,918.9L705.6,921.2L707.0,920.3L715.4,939.5L714.9,944.3L710.0,958.8L704.4,961.6L702.8,966.1L693.3,975.0L687.5,975.0L881.9,975.0L148.5,975.0L350.8,975.0L266.3,975.0L271.7,972.1L274.9,968.0L276.2,955.8L279.9,943.8L278.6,941.0L282.0,918.3L288.1,907.0L288.7,899.3L291.1,896.3L295.5,884.1L294.4,876.8L290.0,867.4L290.1,855.0L301.8,842.5L306.2,840.9L323.2,826.1L315.4,800.4L317.8,797.3L317.4,792.7L321.2,791.5L326.1,794.2L329.3,788.0L328.1,777.0L328.7,764.0L326.3,764.2L331.5,751.6Z"/>
+<path class="lake" d="M873.4,-32.5L903.1,-21.8L934.8,-6.1L932.6,30.2L907.2,98.6L893.4,115.8L812.0,174.3L750.0,200.7L721.2,220.2L702.4,253.8L721.8,261.5L716.8,273.7L698.3,285.2L677.0,290.1L657.9,291.7L638.2,296.3L620.4,304.7L607.2,316.9L600.6,307.3L592.8,333.0L588.4,365.8L580.0,393.7L560.2,405.6L552.4,417.1L552.4,473.6L542.1,495.0L530.2,493.5L515.8,480.1L503.5,459.9L498.2,436.9L503.9,417.1L554.9,331.0L561.8,312.7L566.2,245.0L571.2,225.5L592.8,183.1L655.7,121.2L666.1,107.4L674.5,87.9L710.5,68.0L717.4,50.1L683.9,-34.4L684.2,-40.0L856.8,-40.0L873.4,-32.5Z"/>
+<text class="plab" x="300" y="150">京都府</text>
+<text class="plab" x="760" y="560">滋賀県</text>
+<text class="plab" x="185" y="925">大阪府</text>
+<text class="plab" x="620" y="905">奈良県</text>
+<text class="plab" x="18" y="470">兵庫県</text>
+<text class="lklab" x="700" y="250">琵琶湖</text>
+<g id="towns"></g>
+</svg>
+</div>
+<div class="legend"><div class="c-low">49点以下 厳しい</div><div class="c-mid">50〜69 まずまず</div><div class="c-hi">70以上 行く価値大</div></div>
+</section>
+<section id="card" class="card" aria-live="polite"></section>
+</div>
+<section class="rank">
+<h2 id="rank-title">ランキング</h2>
+<ol id="list"></ol>
+</section>
+<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。予報は気象庁のモデル（風・気温・天気・雨量）と、ほかのモデルを合わせた降水確率を使っています。風は3日先までの時間別予報を使い、それより先の日は中間の12点です。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁</p>
+</main><script src="score.js"></script>
+<script src="forecast.js"></script>
+<script>
+{
+const P = {"L": 135.4, "T": 35.36, "C": 0.8191520442889918, "S": 1298.6963710228288}, W = 1000, H = 935;
+const xy = (lat, lon) => [(lon - P.L) * P.C * P.S, (P.T - lat) * P.S];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const band = t => t >= 70 ? ['hi', '行く価値大'] : t >= 50 ? ['mid', 'まずまず'] : ['low', '厳しい'];
+const DAY = {sat: '土', sun: '日'};
+const SIDE = {otsuka: 'l', uji: 'r', kizu: 'b', shirokita: 't', hiyoshi: 'b', biwako: 'r', hikone: 'l'};
+const SHORT = {otsuka: '大塚', shirokita: '城北', kizu: '木津川', hiyoshi: '日吉', biwako: '南湖', hikone: '彦根', uji: '宇治'};
+const ITEMS = [['wind', '風', 25], ['temp', '気温', 25], ['sky', '天気', 15], ['rain', '直近の雨', 15], ['season', '冬の適性', 15], ['access', '近さ', 5]];
+const TOWNS = [['京都', 35.0116, 135.7681, 'r'], ['大津', 35.0045, 135.8686, 'r']];
+const HOME = ['枚方', 34.8146, 135.6508];
+const COORD = Object.fromEntries(WkForecast.SPOT_COORDS.map(([k, la, lo]) => [k, [la, lo]]));
+const CACHE_KEY = 'wkidx:last';
+const st = {wk: null, mode: 'best', sel: null, stale: '', busy: false};
+
+const WMO = {0: '快晴', 1: '晴れ', 2: '晴れ時々くもり', 3: 'くもり', 45: '霧', 48: '霧', 51: '霧雨', 53: '霧雨', 55: '霧雨', 56: '凍る霧雨', 57: '凍る霧雨',
+  61: '雨', 63: '雨', 65: '強い雨', 66: '凍る雨', 67: '凍る雨', 71: '雪', 73: '雪', 75: '大雪', 77: '雪', 80: 'にわか雨', 81: 'にわか雨', 82: '強いにわか雨',
+  85: 'にわか雪', 86: '強いにわか雪', 95: '雷雨', 96: '雷雨', 99: '雷雨'};
+function wxText(w) {
+  const base = w.wmo != null ? (WMO[w.wmo] || '') : '';
+  const mix = w.code != null && Math.floor(w.code / 100) !== 4 && w.code % 100 === 4;
+  return base + (mix ? '・雪まじり' : '');
+}
+function dateLabel(wk) {
+  const md = ymd => { const [, m, d] = ymd.split('-').map(Number); return [m, d]; };
+  const [sm, sd] = md(wk.saturday), sun = WkForecast.addDays(wk.saturday, 1), [um, ud] = md(sun);
+  if (wk.sat_past) return `${um}月${ud}日(日)`;
+  return `${sm}月${sd}日(土)・` + (um === sm ? '' : `${um}月`) + `${ud}日(日)`;
+}
+function score(s) {
+  if (st.mode === 'best') return {t: s.total, d: s.best};
+  const d = s.days[st.mode];
+  return d ? {t: d.total, d: st.mode} : {t: null, d: null};
+}
+const ranked = () => st.wk.spots.slice().sort((a, b) => (score(b).t ?? -1) - (score(a).t ?? -1));
+function towns() {
+  const g = document.getElementById('towns');
+  let h = TOWNS.map(([n, la, lo]) => { const [x, y] = xy(la, lo); return `<g class="town"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/><text x="${(x + 10).toFixed(1)}" y="${(y + 8).toFixed(1)}">${n}</text></g>`; }).join('');
+  const [hx, hy] = xy(HOME[1], HOME[2]);
+  h += `<g class="home"><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="8"/><text x="${(hx + 14).toFixed(1)}" y="${(hy + 9).toFixed(1)}">${HOME[0]}</text></g>`;
+  g.innerHTML = h;
+}
+function render() {
+  const wk = st.wk;
+  if (wk.sat_past && st.mode === 'sat') st.mode = 'best';
+  const list = ranked();
+  if (!st.sel || !wk.spots.some(s => s.key === st.sel)) st.sel = list[0].key;
+  const top = list[0], ts = score(top);
+  const when = wk.sat_past ? '今日' : '今週末';
+  const lead = document.getElementById('lead'); lead.className = '';
+  lead.textContent = st.mode === 'best'
+    ? (wk.sat_past ? `今日は${top.name}が${top.total}点で一番です` : `${when}は${top.name}の${DAY[top.best]}曜が${top.total}点で一番です`)
+    : `${DAY[st.mode]}曜は${top.name}が${ts.t}点で一番です`;
+  document.getElementById('meta').innerHTML = `${esc(dateLabel(wk))}の予報　${esc(wk.fetched)}に取得` + (st.stale ? `<br><span class="stale">${esc(st.stale)}</span>` : '');
+  for (const m of ['best', 'sat', 'sun']) {
+    const b = document.getElementById('m-' + m);
+    b.setAttribute('aria-pressed', String(st.mode === m));
+    b.disabled = m === 'sat' && !!wk.sat_past;
+  }
+  document.getElementById('rank-title').textContent = st.mode === 'best' ? 'ランキング（良い方の日）' : `ランキング（${DAY[st.mode]}曜）`;
+  const map = document.getElementById('map');
+  map.querySelectorAll('.mk').forEach(e => e.remove());
+  for (const s of wk.spots) {
+    const {t} = score(s); if (t == null) continue;
+    const [x, y] = xy(...COORD[s.key]), [c] = band(t);
+    const b = document.createElement('button');
+    b.className = `mk c-${c} ${SIDE[s.key] || 'b'}` + (s.key === st.sel ? ' sel' : '');
+    b.style.left = (x / W * 100) + '%'; b.style.top = (y / H * 100) + '%';
+    b.setAttribute('aria-label', `${s.name} ${t}点`);
+    b.textContent = t;
+    const lab = document.createElement('span'); lab.textContent = SHORT[s.key] || s.name; b.appendChild(lab);
+    b.addEventListener('click', () => { st.sel = s.key; render(); });
+    map.appendChild(b);
+  }
+  document.getElementById('list').innerHTML = list.map((s, i) => {
+    const {t, d} = score(s); const [c, word] = band(t ?? 0);
+    const other = Object.keys(s.days).filter(k => k !== d).map(k => `${DAY[k]}${s.days[k].total}点`).join('');
+    return `<li tabindex="0" data-k="${esc(s.key)}" class="${s.key === st.sel ? 'sel' : ''}"><span class="num">${i + 1}</span><div><div class="nm">${esc(s.name)}</div><div class="sub">${st.mode === 'best' && !wk.sat_past ? DAY[d] + '曜が良い・' : ''}${word}${st.mode === 'best' && other ? '（' + other + '）' : ''}</div><div class="rb c-${c}" style="width:${Math.max(4, t ?? 0)}%"></div></div><span class="sc">${t ?? '–'}</span></li>`;
+  }).join('');
+  card();
+}
+function card() {
+  const s = st.wk.spots.find(x => x.key === st.sel), {t, d} = score(s);
+  const r = s.days[d], [c, word] = band(t), w = r.weather || {};
+  const notes = r.notes.map(n => `<li class="${/凍結|頭打ち/.test(n) ? 'warn' : ''}">${esc(n)}</li>`).join('');
+  document.getElementById('card').innerHTML = `
+  <h3>${esc(s.name)}</h3>
+  <div class="big"><span class="num">${t}</span><span>点</span><span class="pill c-${c}">${word}</span><span style="color:var(--dim)">${DAY[d]}曜の点数</span></div>
+  <div class="days">${['sat', 'sun'].filter(k => s.days[k]).map(k => `<div class="${k === d ? 'on' : ''}">${DAY[k]}曜 <b>${s.days[k].total}</b>点${k === s.best ? '・良い方' : ''}</div>`).join('')}</div>
+  <ul class="items">${ITEMS.map(([k, n, max]) => { const v = r[k]; return `<li><span>${n}</span><div class="track"><div class="fill" style="width:${Math.max(0, v) / max * 100}%"></div></div><span class="v">${v}/${max}</span></li>`; }).join('')}</ul>
+  <p class="wx">${DAY[d]}曜の予報：${esc(wxText(w))}　最高${esc(w.tmax)}℃／最低${esc(w.tmin)}℃　降水確率${esc(w.prob)}%　風${w.wind_max == null ? 'は時間別予報を使わない日（3日より先）' : '最大' + esc(w.wind_max) + 'm/s'}　直近の雨の日${esc(r.rain_days)}日</p>
+  ${notes ? `<ul class="notes">${notes}</ul>` : ''}`;
+}
+function setMode(m) { st.mode = m; render(); }
+for (const m of ['best', 'sat', 'sun']) document.getElementById('m-' + m).addEventListener('click', () => setMode(m));
+document.getElementById('list').addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; st.sel = li.dataset.k; render(); if (innerWidth < 900) document.getElementById('map').scrollIntoView({behavior: 'smooth', block: 'start'}); });
+document.getElementById('list').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); } });
+
+function timeLabel(now) {
+  const f = new Intl.DateTimeFormat('ja-JP', {timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+  return f.format(now);
+}
+// 予報を取り、その場で指数を計算する
+function compute(raw, now) {
+  const today = WkForecast.todayJST(now);
+  const input = WkForecast.buildInput(raw.jma, raw.prob, today, timeLabel(now));
+  const wk = WkScore.toResult(input, WkScore.compute(input));
+  wk.saturday = input.saturday; wk.sat_past = input.sat_past;
+  for (const s of wk.spots) for (const [d, r] of Object.entries(s.days)) {
+    const day = input.spots[s.key][d];
+    if (day.prob_missing) r.notes.push('降水確率が取れず、中間の40%で計算');
+    if (s.key === 'hiyoshi') r.notes.push('貯水率はこのアプリでは取れないため、その減点は入れていない');
+  }
+  return wk;
+}
+async function load() {
+  if (st.busy) return;
+  st.busy = true;
+  const btn = document.getElementById('reload'); btn.disabled = true; btn.textContent = '取得中…';
+  try {
+    const now = new Date();
+    const raw = await WkForecast.fetchAll();
+    st.wk = compute(raw, now); st.stale = '';
+    if (!raw.prob) st.stale = '降水確率が取れなかったので、天気の点は中間の値で計算しています';
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(st.wk)); } catch (e) {}
+    render();
+  } catch (e) {
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (_) {}
+    if (cached && cached.spots) {
+      st.wk = cached;
+      st.stale = navigator.onLine === false ? 'オフラインのため、前回取得した結果を表示しています' : '予報を取得できなかったため、前回取得した結果を表示しています';
+      render();
+    } else {
+      const l = document.getElementById('lead'); l.textContent = '予報を取得できませんでした'; l.className = 'err';
+      document.getElementById('meta').textContent = '電波のよい所で「予報を取り直す」を押してください';
+    }
+  } finally {
+    st.busy = false; btn.disabled = false; btn.textContent = '予報を取り直す';
+  }
+}
+document.getElementById('reload').addEventListener('click', load);
+// ホーム画面から開き直したとき（アプリに戻ったとき）、30分以上たっていれば取り直す
+let lastLoad = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - lastLoad > 30 * 60 * 1000) { lastLoad = Date.now(); load(); }
+});
+towns();
+// 前回の結果があれば先に出しておき、裏で最新の予報に入れ替える
+try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c && c.spots) { st.wk = c; st.stale = '最新の予報を取得しています…'; render(); } } catch (e) {}
+load();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
