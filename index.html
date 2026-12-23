@@ -61,8 +61,8 @@ main,.hw{max-width:1240px;margin:0 auto}
 .big .num{font-size:52px;font-weight:800;line-height:1}
 .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
 .days{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
-.days div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--dim)}
-.days div.on{border-color:var(--ink);color:var(--ink)}
+.days button{font:inherit;text-align:left;background:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--dim);min-height:44px;cursor:pointer}
+.days button.on{border-color:var(--ink);color:var(--ink);background:rgba(255,255,255,.06)}
 .days b{font-size:20px;font-family:sans-serif;color:var(--ink)}
 .items{display:grid;gap:7px;margin:0;padding:0;list-style:none}
 .items li{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px}
@@ -135,9 +135,9 @@ main,.hw{max-width:1240px;margin:0 auto}
 <h2 id="rank-title">ランキング</h2>
 <ol id="list"></ol>
 </section>
-<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。予報はOpen-Meteoの自動選択で、4日先くらいまでは気象庁の細かいモデル（5km）、その先は世界の予報モデルです。風は3日先までの時間別予報を使い、それより先の日は中間の12点です。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁ほか　v4</p>
-</main><script src="score.js?v=4"></script>
-<script src="forecast.js?v=4"></script>
+<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。予報はOpen-Meteoの自動選択で、4日先くらいまでは気象庁の細かいモデル（5km）、その先は世界の予報モデルです。風は3日先までの時間別予報を使い、それより先の日は中間の12点です。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁ほか　v5</p>
+</main><script src="score.js?v=5"></script>
+<script src="forecast.js?v=5"></script>
 <script>
 {
 const P = {"L": 135.4, "T": 35.36, "C": 0.8191520442889918, "S": 1298.6963710228288}, W = 1000, H = 935;
@@ -152,8 +152,8 @@ const TOWNS = [['京都', 35.0116, 135.7681, 'r'], ['大津', 35.0045, 135.8686,
 const HOME = ['枚方', 34.8146, 135.6508];
 const COORD = Object.fromEntries(WkForecast.SPOT_COORDS.map(([k, la, lo]) => [k, [la, lo]]));
 const CACHE_KEY = 'wkidx:last';
-const APP_VER = 4;
-const st = {wk: null, mode: 'best', sel: null, stale: '', busy: false};
+const APP_VER = 5;
+const st = {wk: null, mode: 'best', sel: null, cardDay: null, stale: '', busy: false};
 
 const WMO = {0: '快晴', 1: '晴れ', 2: '晴れ時々くもり', 3: 'くもり', 45: '霧', 48: '霧', 51: '霧雨', 53: '霧雨', 55: '霧雨', 56: '凍る霧雨', 57: '凍る霧雨',
   61: '雨', 63: '雨', 65: '強い雨', 66: '凍る雨', 67: '凍る雨', 71: '雪', 73: '雪', 75: '大雪', 77: '雪', 80: 'にわか雨', 81: 'にわか雨', 82: '強いにわか雨',
@@ -211,7 +211,7 @@ function render() {
     b.setAttribute('aria-label', `${s.name} ${t}点`);
     b.textContent = t;
     const lab = document.createElement('span'); lab.textContent = SHORT[s.key] || s.name; b.appendChild(lab);
-    b.addEventListener('click', () => { st.sel = s.key; render(); });
+    b.addEventListener('click', () => { st.sel = s.key; st.cardDay = null; render(); });
     map.appendChild(b);
   }
   document.getElementById('list').innerHTML = list.map((s, i) => {
@@ -222,13 +222,15 @@ function render() {
   card();
 }
 function card() {
-  const s = st.wk.spots.find(x => x.key === st.sel), {t, d} = score(s);
+  const s = st.wk.spots.find(x => x.key === st.sel);
+  let {t, d} = score(s);
+  if (st.cardDay && s.days[st.cardDay]) { d = st.cardDay; t = s.days[d].total; }
   const r = s.days[d], [c, word] = band(t), w = r.weather || {};
   const notes = r.notes.map(n => `<li class="${/凍結|頭打ち/.test(n) ? 'warn' : ''}">${esc(n)}</li>`).join('');
   document.getElementById('card').innerHTML = `
   <h3>${esc(s.name)}</h3>
   <div class="big"><span class="num">${t}</span><span>点</span><span class="pill c-${c}">${word}</span><span style="color:var(--dim)">${DAY[d]}曜の点数</span></div>
-  <div class="days">${['sat', 'sun'].filter(k => s.days[k]).map(k => `<div class="${k === d ? 'on' : ''}">${DAY[k]}曜 <b>${s.days[k].total}</b>点${k === s.best ? '・良い方' : ''}</div>`).join('')}</div>
+  <div class="days" role="group" aria-label="表示する日">${['sat', 'sun'].filter(k => s.days[k]).map(k => `<button type="button" data-day="${k}" aria-pressed="${k === d}" class="${k === d ? 'on' : ''}">${DAY[k]}曜 <b>${s.days[k].total}</b>点</button>`).join('')}</div>
   <ul class="items">${ITEMS.map(([k, n, max]) => { const v = r[k]; return `<li><span>${n}</span><div class="track"><div class="fill" style="width:${Math.max(0, v) / max * 100}%"></div></div><span class="v">${v}/${max}</span></li>`; }).join('')}</ul>
   <p class="wx">${DAY[d]}曜の予報：${esc(wxText(w))}　最高${esc(w.tmax)}℃／最低${esc(w.tmin)}℃　降水確率${esc(w.prob)}%　風${w.wind_max == null ? 'は時間別予報を使わない日（3日より先）' : '最大' + esc(w.wind_max) + 'm/s'}　直近の雨の日${esc(r.rain_days)}日</p>
   ${notes ? `<ul class="notes">${notes}</ul>` : ''}
@@ -244,9 +246,11 @@ function rawTable(rows) {
     rows.map(r => `<tr><td>${dl(r.date)}</td><td>${r.date > WkForecast.addDays(today, WkForecast.WIND_DAYS_AHEAD) ? '世界' : '気象庁'}</td><td>${esc(WMO[r.wmo] ?? r.wmo ?? '–')}</td><td>${v(r.tmax)}/${v(r.tmin)}</td><td>${v(r.mm)}</td><td>${v(r.snow)}</td><td>${r.prob == null ? '–' : esc(r.prob) + '%'}</td></tr>`).join('')
   }</tbody></table></div><p>「元」は予報のおおよその出どころ（4日先くらいまでは気象庁の5kmのモデル、その先は世界の予報モデル。自動選択なので目安）。</p></details>`;
 }
-function setMode(m) { st.mode = m; render(); }
+function setMode(m) { st.mode = m; st.cardDay = null; render(); }
+// 地点カードの「土曜○点／日曜○点」をタップすると、その日の内訳に切り替える
+document.getElementById('card').addEventListener('click', e => { const b = e.target.closest('button[data-day]'); if (!b) return; st.cardDay = b.dataset.day; card(); });
 for (const m of ['best', 'sat', 'sun']) document.getElementById('m-' + m).addEventListener('click', () => setMode(m));
-document.getElementById('list').addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; st.sel = li.dataset.k; render(); if (innerWidth < 900) document.getElementById('map').scrollIntoView({behavior: 'smooth', block: 'start'}); });
+document.getElementById('list').addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; st.sel = li.dataset.k; st.cardDay = null; render(); if (innerWidth < 900) document.getElementById('map').scrollIntoView({behavior: 'smooth', block: 'start'}); });
 document.getElementById('list').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); } });
 
 function timeLabel(now) {
