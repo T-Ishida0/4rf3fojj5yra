@@ -1,7 +1,8 @@
 // 天気予報（Open-Meteo）を取り、method.md の入力の形にする。
-// 取得は2回だけ（7地点をまとめて1回ずつ）:
-//   1) 気象庁モデル（jma_seamless）: 天気コード・最高最低・日降水量・降雪量・時間別の風（m/s）
-//   2) 標準の予報（best_match）: 日ごとの降水確率の最大（気象庁モデルには降水確率がないため）
+// 取得は1回だけ（7地点をまとめて）。モデルは Open-Meteo の自動選択（best_match）:
+//   日本では近い日（約4日先まで）は気象庁MSM（5km）、その先はより細かい世界モデルにつなぐ。
+//   2026-12-23 修正: 以前の jma_seamless は4日目以降が気象庁GSM（55km格子）になり、
+//   山を含む粗い格子のため気温が4℃ほど低く、0℃未満の降水がすべて雪になって「大雪」と出ていた。
 (function (root) {
 'use strict';
 const SPOT_COORDS = [
@@ -24,8 +25,7 @@ function urls() {
   const lat = SPOT_COORDS.map(s => s[1]).join(','), lon = SPOT_COORDS.map(s => s[2]).join(',');
   const common = `latitude=${lat}&longitude=${lon}&timezone=Asia%2FTokyo&past_days=${PAST_DAYS}&forecast_days=${FORECAST_DAYS}`;
   return {
-    jma: `${BASE}?${common}&models=jma_seamless&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum&hourly=wind_speed_10m&wind_speed_unit=ms`,
-    prob: `${BASE}?${common}&daily=precipitation_probability_max`,
+    main: `${BASE}?${common}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,precipitation_probability_max&hourly=wind_speed_10m&wind_speed_unit=ms`,
   };
 }
 
@@ -103,7 +103,22 @@ function dayInput(j, p, idxOf, date, today) {
   return out;
 }
 
-// 2つの応答（7地点の配列）から score.js の入力を作る
+// 確認用: 土曜の4日前から日曜までの、予報の元の値
+function rawRows(j, p, sat, sun) {
+  const rows = [], D = j.daily;
+  for (let ds = addDays(sat, -4); ds <= sun; ds = addDays(ds, 1)) {
+    const i = D.time.indexOf(ds);
+    if (i < 0) continue;
+    const k = p ? p.daily.time.indexOf(ds) : -1;
+    const r1 = x => x == null ? null : Math.round(x * 10) / 10;
+    rows.push({date: ds, wmo: D.weather_code[i], tmax: r1(D.temperature_2m_max[i]), tmin: r1(D.temperature_2m_min[i]),
+      mm: r1(D.precipitation_sum[i]), snow: D.snowfall_sum ? r1(D.snowfall_sum[i]) : null,
+      prob: k >= 0 ? p.daily.precipitation_probability_max[k] : null});
+  }
+  return rows;
+}
+
+// 応答（7地点の配列）から score.js の入力を作る
 function buildInput(jmaList, probList, today, fetchedLabel) {
   const wk = weekend(today);
   const spots = {};
@@ -114,6 +129,7 @@ function buildInput(jmaList, probList, today, fetchedLabel) {
     if (!wk.satPast) { const s = dayInput(j, p, idxOf, wk.sat, today); if (s) v.sat = s; }
     const u = dayInput(j, p, idxOf, wk.sun, today); if (u) v.sun = u;
     if (key === 'hiyoshi') v.storage_drop = null; // 貯水率は取れないので減点なし
+    v.raw = rawRows(j, p, wk.sat, wk.sun);
     if (v.sat || v.sun) spots[key] = v;
   });
   return {weekend: `${wk.sat}/${wk.sun.slice(8)}`, saturday: wk.sat, sat_past: wk.satPast, fetched: fetchedLabel, spots};
@@ -127,8 +143,8 @@ async function fetchAll(signal) {
     const j = await r.json();
     return Array.isArray(j) ? j : [j];
   };
-  const [jma, prob] = await Promise.all([get(u.jma), get(u.prob).catch(() => null)]);
-  return {jma, prob};
+  const main = await get(u.main);
+  return {jma: main, prob: main};
 }
 
 const api = {SPOT_COORDS, urls, todayJST, addDays, weekend, toWnCode, dayInput, buildInput, fetchAll, WIND_DAYS_AHEAD};

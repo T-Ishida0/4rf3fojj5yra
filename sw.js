@@ -1,6 +1,6 @@
 // 画面の部品だけを端末に保存し、電波がなくても開けるようにする。
 // 予報（api.open-meteo.com）は保存せず、毎回取りに行く。
-const VERSION = 'wkidx-v1';
+const VERSION = 'wkidx-v2';
 const SHELL = ['./', 'index.html', 'score.js', 'forecast.js', 'manifest.webmanifest',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => {
