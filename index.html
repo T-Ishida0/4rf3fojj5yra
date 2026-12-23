@@ -134,9 +134,9 @@ main,.hw{max-width:1240px;margin:0 auto}
 <h2 id="rank-title">ランキング</h2>
 <ol id="list"></ol>
 </section>
-<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。予報はOpen-Meteoの自動選択で、4日先くらいまでは気象庁の細かいモデル（5km）、その先は世界の予報モデルです。風は3日先までの時間別予報を使い、それより先の日は中間の12点です。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁ほか　v2</p>
-</main><script src="score.js"></script>
-<script src="forecast.js"></script>
+<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。予報はOpen-Meteoの自動選択で、4日先くらいまでは気象庁の細かいモデル（5km）、その先は世界の予報モデルです。風は3日先までの時間別予報を使い、それより先の日は中間の12点です。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁ほか　v3</p>
+</main><script src="score.js?v=3"></script>
+<script src="forecast.js?v=3"></script>
 <script>
 {
 const P = {"L": 135.4, "T": 35.36, "C": 0.8191520442889918, "S": 1298.6963710228288}, W = 1000, H = 935;
@@ -151,6 +151,7 @@ const TOWNS = [['京都', 35.0116, 135.7681, 'r'], ['大津', 35.0045, 135.8686,
 const HOME = ['枚方', 34.8146, 135.6508];
 const COORD = Object.fromEntries(WkForecast.SPOT_COORDS.map(([k, la, lo]) => [k, [la, lo]]));
 const CACHE_KEY = 'wkidx:last';
+const APP_VER = 3;
 const st = {wk: null, mode: 'best', sel: null, stale: '', busy: false};
 
 const WMO = {0: '快晴', 1: '晴れ', 2: '晴れ時々くもり', 3: 'くもり', 45: '霧', 48: '霧', 51: '霧雨', 53: '霧雨', 55: '霧雨', 56: '凍る霧雨', 57: '凍る霧雨',
@@ -237,9 +238,10 @@ function rawTable(rows) {
   if (!rows || !rows.length) return '';
   const dl = ds => { const [y, m, d] = ds.split('-').map(Number); return `${m}/${d}(${WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`; };
   const v = x => x == null ? '–' : esc(x);
-  return `<details class="raw"><summary>予報の元の値を見る</summary><table><thead><tr><th>日付</th><th>天気</th><th>最高/最低℃</th><th>雨mm</th><th>雪cm</th><th>降水確率</th></tr></thead><tbody>${
-    rows.map(r => `<tr><td>${dl(r.date)}</td><td>${esc(WMO[r.wmo] ?? r.wmo ?? '–')}</td><td>${v(r.tmax)}/${v(r.tmin)}</td><td>${v(r.mm)}</td><td>${v(r.snow)}</td><td>${r.prob == null ? '–' : esc(r.prob) + '%'}</td></tr>`).join('')
-  }</tbody></table></details>`;
+  const today = WkForecast.todayJST();
+  return `<details class="raw"><summary>予報の元の値を見る</summary><table><thead><tr><th>日付</th><th>元</th><th>天気</th><th>最高/最低℃</th><th>雨mm</th><th>雪cm</th><th>降水確率</th></tr></thead><tbody>${
+    rows.map(r => `<tr><td>${dl(r.date)}</td><td>${r.date > WkForecast.addDays(today, WkForecast.WIND_DAYS_AHEAD) ? '世界' : '気象庁'}</td><td>${esc(WMO[r.wmo] ?? r.wmo ?? '–')}</td><td>${v(r.tmax)}/${v(r.tmin)}</td><td>${v(r.mm)}</td><td>${v(r.snow)}</td><td>${r.prob == null ? '–' : esc(r.prob) + '%'}</td></tr>`).join('')
+  }</tbody></table><p>「元」は予報のおおよその出どころ（4日先くらいまでは気象庁の5kmのモデル、その先は世界の予報モデル。自動選択なので目安）。</p></details>`;
 }
 function setMode(m) { st.mode = m; render(); }
 for (const m of ['best', 'sat', 'sun']) document.getElementById('m-' + m).addEventListener('click', () => setMode(m));
@@ -271,7 +273,7 @@ async function load() {
   try {
     const now = new Date();
     const raw = await WkForecast.fetchAll();
-    st.wk = compute(raw, now); st.stale = '';
+    st.wk = compute(raw, now); st.wk.ver = APP_VER; st.stale = '';
     if (!raw.prob) st.stale = '降水確率が取れなかったので、天気の点は中間の値で計算しています';
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(st.wk)); } catch (e) {}
     render();
