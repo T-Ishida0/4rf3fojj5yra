@@ -36,17 +36,17 @@ main,.hw{max-width:1240px;margin:0 auto}
 @media(min-width:900px){.grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}}
 .mapwrap{position:relative;border-radius:16px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
 .mapwrap svg{display:block;width:100%;height:auto}
-.land{fill:#17224f}
-.sea{fill:#0d1840}
-.lake{fill:#0f2252;stroke:var(--teal);stroke-opacity:.35;stroke-width:2}
-.river{fill:none;stroke:var(--teal);stroke-opacity:.28;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
-.plab{fill:#5e6ba3;font-size:30px;font-weight:700;letter-spacing:2px}
-.wlab{fill:#3f5a9a;font-size:28px;font-weight:600}
-.lklab{fill:var(--teal);fill-opacity:.6;font-size:28px;font-weight:600}
-.home circle{fill:var(--bg);stroke:var(--teal);stroke-width:5}
-.home text{fill:var(--teal);font-size:28px;font-weight:700}
-.dot{stroke:#fff;stroke-width:3}
-.lead{stroke:#fff;stroke-opacity:.55;stroke-width:3}
+.land{fill:#4a8a4e}
+.sea{fill:#2b6cb8}
+.lake{fill:#3279c6;stroke:#9cc8f0;stroke-opacity:.6;stroke-width:2}
+.river{fill:none;stroke:#4f95dd;stroke-opacity:.9;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.plab{fill:#e8f3e4;fill-opacity:.75;font-size:30px;font-weight:700;letter-spacing:2px}
+.wlab{fill:#d7e9fb;fill-opacity:.85;font-size:28px;font-weight:600}
+.lklab{fill:#d7e9fb;fill-opacity:.85;font-size:28px;font-weight:600}
+.home circle{fill:#fff;stroke:#0b1433;stroke-width:5}
+.home text{fill:#fff;font-size:28px;font-weight:800;paint-order:stroke;stroke:#24502a;stroke-width:6px}
+.dot{stroke:#fff;stroke-width:4}
+.lead{stroke:#fff;stroke-opacity:.85;stroke-width:3.5}
 .mk{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:5px;width:88px;height:38px;border-radius:19px;border:2px solid rgba(255,255,255,.9);padding:0 6px;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.45);font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
 .mk .nm2{font-size:12px;font-weight:700;white-space:nowrap}
 .mk .sc2{font-size:19px;font-weight:800;line-height:1}
@@ -141,9 +141,9 @@ main,.hw{max-width:1240px;margin:0 auto}
 <h2 id="rank-title">ランキング</h2>
 <ol id="list"></ol>
 </section>
-<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。予報はOpen-Meteoの自動選択で、4日先くらいまでは気象庁の細かいモデル（5km）、その先は世界の予報モデルです。風は3日先までの時間別予報を使い、それより先の日は中間の12点です。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁ほか　v7</p>
-</main><script src="score.js?v=7"></script>
-<script src="forecast.js?v=7"></script>
+<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。予報はOpen-Meteoの自動選択で、4日先くらいまでは気象庁の細かいモデル（5km）、その先は世界の予報モデルです。風は3日先までの時間別予報を使い、それより先の日は中間の12点です。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁ほか　v8</p>
+</main><script src="score.js?v=8"></script>
+<script src="forecast.js?v=8"></script>
 <script>
 {
 // 天気予報のような簡単な地図。北緯34.6度より南（和歌山）は縦を縮めて、9地点がすべて入るようにしている
@@ -160,7 +160,7 @@ const ITEMS = [['wind', '風', 25], ['temp', '気温', 25], ['sky', '天気', 15
 const HOME = ['枚方', 34.8146, 135.6508];
 const COORD = Object.fromEntries(WkForecast.SPOT_COORDS.map(([k, la, lo]) => [k, [la, lo]]));
 const CACHE_KEY = 'wkidx:last';
-const APP_VER = 7;
+const APP_VER = 8;
 const st = {wk: null, mode: 'best', sel: null, cardDay: null, stale: '', busy: false};
 
 const WMO = {0: '快晴', 1: '晴れ', 2: '晴れ時々くもり', 3: 'くもり', 45: '霧', 48: '霧', 51: '霧雨', 53: '霧雨', 55: '霧雨', 56: '凍る霧雨', 57: '凍る霧雨',
