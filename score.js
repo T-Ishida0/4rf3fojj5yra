@@ -11,6 +11,8 @@ const SPOTS = {
   uji:       ['宇治',            8, 4, false, 0],
   shirokita: ['城北',         10, 3, false, 0],
   hikone:    ['彦根',         11, 1, false, 4],
+  kinokawa:  ['紀の川',          9, 1, false, 0],
+  takayama:  ['高山',            6, 2, true,  0],
 };
 const SNOW_CODES = new Set([104, 105, 115, 116, 117, 204, 205, 215, 216, 217, 303, 304, 309, 314, 315, 250, 260, 270]);
 

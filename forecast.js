@@ -13,6 +13,8 @@ const SPOT_COORDS = [
   ['hiyoshi',   35.155,    135.532],
   ['biwako',    35.05,     135.93],
   ['hikone',    35.281,    136.249],
+  ['kinokawa',  34.247,    135.226],   // 南田井ノ瀬橋（和歌山市）
+  ['takayama',  34.745,    136.010],   // 高山ダム湖の京都府側（堤体の近く）
   ['uji',       34.925,    135.765],
 ];
 const BASE = 'https://api.open-meteo.com/v1/forecast';
