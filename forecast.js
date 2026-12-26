@@ -19,7 +19,9 @@ const SPOT_COORDS = [
 ];
 const BASE = 'https://api.open-meteo.com/v1/forecast';
 const PAST_DAYS = 6, FORECAST_DAYS = 8;
-const WIND_DAYS_AHEAD = 3; // 時間別の風を使うのは今日から3日先まで（それより先は中間点、method.md と同じ扱い）
+const WIND_DAYS_AHEAD = 3; // 週末版（buildInput）で時間別の風を使うのは今日から3日先まで（それより先は中間点、method.md と同じ扱い）
+const MSM_DAYS_AHEAD = 3;  // 表示の目安: これより先の日は世界の予報モデルで、点数は「目安」として見せる
+// v10: 日ごとの表示（buildDays）では、時間別の風を7日先まで全部使う（中間点12点で埋めると、風の強い冬の日より高く出るため）
 const SNOW_MAIN = new Set([71, 73, 75, 77, 85, 86]);
 const RAINY = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
 
@@ -64,7 +66,7 @@ function toWnCode(wmo, snowCm) {
   return mix ? 104 : 100;                           // 晴れ（晴れ時々雪）
 }
 
-function dayInput(j, p, idxOf, date, today) {
+function dayInput(j, p, idxOf, date, today, windDays) {
   const i = idxOf[date];
   if (i == null) return null;
   const D = j.daily;
@@ -73,7 +75,7 @@ function dayInput(j, p, idxOf, date, today) {
   if (tmax == null || tmin == null) return null;
   // 8〜15時の最大風速
   let wind = null;
-  if (date <= addDays(today, WIND_DAYS_AHEAD)) {
+  if (date <= addDays(today, windDays == null ? WIND_DAYS_AHEAD : windDays)) {
     const H = j.hourly; let mx = null;
     for (let h = 8; h <= 15; h++) {
       const k = H.time.indexOf(`${date}T${String(h).padStart(2, '0')}:00`);
@@ -120,6 +122,16 @@ function rawRows(j, p, sat, sun) {
   return rows;
 }
 
+// 8〜15時の最大風速（m/s、小数1桁）。表の確認用
+function windMax(j, ds) {
+  const H = j.hourly; if (!H) return null; let mx = null;
+  for (let h = 8; h <= 15; h++) {
+    const k = H.time.indexOf(`${ds}T${String(h).padStart(2, '0')}:00`);
+    const v = k >= 0 ? H.wind_speed_10m[k] : null;
+    if (v != null && (mx == null || v > mx)) mx = v;
+  }
+  return mx == null ? null : Math.round(mx * 10) / 10;
+}
 // 確認用: 任意の期間の予報の元の値（from〜to）
 function rawRange(j, p, from, to) {
   const rows = [], D = j.daily;
@@ -130,7 +142,7 @@ function rawRange(j, p, from, to) {
     const r1 = x => x == null ? null : Math.round(x * 10) / 10;
     rows.push({date: ds, wmo: D.weather_code[i], tmax: r1(D.temperature_2m_max[i]), tmin: r1(D.temperature_2m_min[i]),
       mm: r1(D.precipitation_sum[i]), snow: D.snowfall_sum ? r1(D.snowfall_sum[i]) : null,
-      prob: k >= 0 ? p.daily.precipitation_probability_max[k] : null});
+      prob: k >= 0 ? p.daily.precipitation_probability_max[k] : null, wind: windMax(j, ds)});
   }
   return rows;
 }
@@ -146,7 +158,7 @@ function buildDays(jmaList, probList, today, fetchedLabel) {
     const j = jmaList[n], p = probList ? probList[n] : null;
     const idxOf = {}; j.daily.time.forEach((t, i) => { idxOf[t] = i; });
     const days = {};
-    for (const ds of dates) { const v = dayInput(j, p, idxOf, ds, today); if (v) days[ds] = v; }
+    for (const ds of dates) { const v = dayInput(j, p, idxOf, ds, today, DAYS_AHEAD); if (v) days[ds] = v; }
     if (!Object.keys(days).length) return;
     spots[key] = {days, storage_drop: key === 'hiyoshi' ? null : undefined, raw: rawRange(j, p, addDays(today, -4), dates[dates.length - 1])};
   });
@@ -182,6 +194,6 @@ async function fetchAll(signal) {
   return {jma: main, prob: main};
 }
 
-const api = {SPOT_COORDS, urls, todayJST, addDays, dow, weekend, toWnCode, dayInput, buildInput, buildDays, rawRange, fetchAll, WIND_DAYS_AHEAD, DAYS_AHEAD};
+const api = {SPOT_COORDS, urls, todayJST, addDays, dow, weekend, toWnCode, dayInput, buildInput, buildDays, rawRange, fetchAll, WIND_DAYS_AHEAD, MSM_DAYS_AHEAD, DAYS_AHEAD};
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.WkForecast = api;
 })(typeof self !== 'undefined' ? self : this);

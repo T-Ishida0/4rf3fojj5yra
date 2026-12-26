@@ -32,6 +32,9 @@ h2#lead{margin:4px 0 4px;font-size:clamp(26px,6.4vw,44px);line-height:1.1;font-w
 .dates .d1{font-size:14px;font-weight:700;white-space:nowrap}
 .dates .d2{font-size:13px;font-weight:800;border-radius:999px;padding:0 8px;min-width:2.6em;text-align:center}
 .dates button[aria-pressed=true]{border-color:var(--ink);background:#2e3d7a;box-shadow:inset 0 0 0 2px var(--ink)}
+.dates button.far{border-style:dashed}
+.dates button.far .d2{opacity:.8}
+.dnote{margin:6px 0 0;font-size:12px;color:var(--dim)}
 .dates button.today .d1{text-decoration:underline;text-underline-offset:3px}
 .w6{color:#8fb4ff}.w0{color:#ff9a8a}
 .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
@@ -113,6 +116,7 @@ main,.hw{max-width:1240px;margin:0 auto}
 <h2 id="lead">最新の予報を取得しています</h2>
 <p class="meta" id="meta"></p>
 <div class="dates" id="dates" role="group" aria-label="表示する日"></div>
+<p class="dnote">点線の日（4日より先）は世界の予報モデルで、予報の幅が大きいので点数は目安です。</p>
 <div class="bar">
 <button id="reload" class="rl" type="button">予報を取り直す</button>
 </div>
@@ -148,9 +152,9 @@ main,.hw{max-width:1240px;margin:0 auto}
 <h2 id="rank-title">ランキング</h2>
 <ol id="list"></ol>
 </section>
-<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。上のボタンで、週末の良い方の日か、今日から7日先までの好きな日を選べます（ボタンの数字はその日の一番の点数）。予報はOpen-Meteoの自動選択で、4日先くらいまでは気象庁の細かいモデル（5km）、その先は世界の予報モデルです。風は3日先までの時間別予報を使い、それより先の日は中間の12点です。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁ほか　v9</p>
-</main><script src="score.js?v=9"></script>
-<script src="forecast.js?v=9"></script>
+<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。上のボタンで、週末の良い方の日か、今日から7日先までの好きな日を選べます（ボタンの数字はその日の一番の点数）。予報はOpen-Meteoの自動選択で、4日先くらいまでは気象庁の細かいモデル（5km）、その先は世界の予報モデルです。風はどの日も8〜15時の時間別予報の最大を使います。4日より先の日は予報の幅が大きいので、点数は目安として点線で示します。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁ほか　v10</p>
+</main><script src="score.js?v=10"></script>
+<script src="forecast.js?v=10"></script>
 <script>
 {
 // 天気予報のような簡単な地図。北緯34.6度より南（和歌山）は縦を縮めて、9地点がすべて入るようにしている
@@ -165,7 +169,7 @@ const ITEMS = [['wind', '風', 25], ['temp', '気温', 25], ['sky', '天気', 15
 const HOME = ['枚方', 34.8146, 135.6508];
 const COORD = Object.fromEntries(WkForecast.SPOT_COORDS.map(([k, la, lo]) => [k, [la, lo]]));
 const CACHE_KEY = 'wkidx:last';
-const APP_VER = 9;
+const APP_VER = 10;
 // mode: 'wk'＝週末の良い方の日、それ以外は日付（YYYY-MM-DD）。cardDay: 地点カードだけ別の日を見ているとき
 const st = {wk: null, mode: 'wk', sel: null, cardDay: null, stale: '', busy: false};
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -179,6 +183,7 @@ function relDay(ymd) {
   const t = st.wk.today;
   return ymd === t ? '今日' : ymd === F.addDays(t, 1) ? '明日' : longDate(ymd);
 }
+const isFar = ymd => ymd > F.addDays(st.wk.today, F.MSM_DAYS_AHEAD);
 const dayWord = ymd => { const w = WD[wdi(ymd)]; return (w === '土' || w === '日') && ymd >= st.wk.today && ymd <= F.addDays(st.wk.today, 6) ? `${w}曜` : longDate(ymd); };
 
 const WMO = {0: '快晴', 1: '晴れ', 2: '晴れ時々くもり', 3: 'くもり', 45: '霧', 48: '霧', 51: '霧雨', 53: '霧雨', 55: '霧雨', 56: '凍る霧雨', 57: '凍る霧雨',
@@ -225,7 +230,7 @@ function chips() {
     return `<button type="button" data-mode="${m}" class="${cls}" aria-pressed="${st.mode === m}" aria-label="${esc(label)}${t == null ? '' : ' 一番' + t + '点'}"><span class="d1">${l1}</span><span class="d2 c-${c}">${t ?? '–'}</span></button>`;
   };
   document.getElementById('dates').innerHTML = (wk.sat_past ? '' : chip('wk', '週末', '', '週末の良い方の日'))
-    + wk.dates.filter(d => wk.spots.some(s => s.days[d])).map(d => chip(d, shortDate(d), d === wk.today ? 'today' : '', longDate(d))).join('');
+    + wk.dates.filter(d => wk.spots.some(s => s.days[d])).map(d => chip(d, shortDate(d), (d === wk.today ? 'today ' : '') + (isFar(d) ? 'far' : ''), longDate(d) + (isFar(d) ? '（目安）' : ''))).join('');
 }
 function render() {
   const wk = st.wk;
@@ -237,7 +242,7 @@ function render() {
   const lead = document.getElementById('lead'); lead.className = '';
   lead.textContent = st.mode === 'wk'
     ? (wk.sat_past ? `今日は${top.name}が${ts.t}点で一番です` : `今週末は${top.name}の${WD[wdi(ts.d)]}曜が${ts.t}点で一番です`)
-    : `${relDay(st.mode)}は${top.name}が${ts.t}点で一番です`;
+    : `${relDay(st.mode)}は${top.name}が${ts.t}点で一番です` + (isFar(st.mode) ? '（目安）' : '');
   document.getElementById('meta').innerHTML = `${esc(st.mode === 'wk' ? weekendLabel(wk) : longDate(st.mode))}の予報　${esc(wk.fetched)}に取得` + (st.stale ? `<br><span class="stale">${esc(st.stale)}</span>` : '');
   chips();
   document.getElementById('rank-title').textContent = st.mode === 'wk' ? (wk.sat_past ? 'ランキング（今日）' : 'ランキング（週末の良い方の日）') : `ランキング（${longDate(st.mode)}）`;
@@ -276,14 +281,14 @@ function card() {
   if (st.cardDay && s.days[st.cardDay]) d = st.cardDay;
   if (!d || !s.days[d]) d = Object.keys(s.days).sort()[0];
   const r = s.days[d], t = r.total, [c, word] = band(t), w = r.weather || {};
-  const notes = r.notes.map(n => `<li class="${/凍結|頭打ち/.test(n) ? 'warn' : ''}">${esc(n)}</li>`).join('');
+  const notes = (isFar(d) ? ['4日より先の日なので世界の予報モデルの値です。予報の幅が大きく、点数は目安です'] : []).concat(r.notes).map(n => `<li class="${/凍結|頭打ち/.test(n) ? 'warn' : ''}">${esc(n)}</li>`).join('');
   const label = dayWord(d);
   document.getElementById('card').innerHTML = `
   <h3>${esc(s.name)}</h3>
   <div class="big"><span class="num">${t}</span><span>点</span><span class="pill c-${c}">${word}</span><span style="color:var(--dim)">${esc(relDay(d) === '今日' || relDay(d) === '明日' ? relDay(d) : label)}の点数</span></div>
   <div class="days" role="group" aria-label="この地点の日ごとの点数">${st.wk.dates.filter(k => s.days[k]).map(k => `<button type="button" data-day="${k}" aria-pressed="${k === d}" aria-label="${esc(longDate(k))} ${s.days[k].total}点" class="${k === d ? 'on' : ''}"><span>${shortDate(k)}</span><b>${s.days[k].total}</b></button>`).join('')}</div>
   <ul class="items">${ITEMS.map(([k, n, max]) => { const v = r[k]; return `<li><span>${n}</span><div class="track"><div class="fill" style="width:${Math.max(0, v) / max * 100}%"></div></div><span class="v">${v}/${max}</span></li>`; }).join('')}</ul>
-  <p class="wx">${esc(longDate(d))}の予報：${esc(wxText(w))}　最高${esc(w.tmax)}℃／最低${esc(w.tmin)}℃　降水確率${esc(w.prob)}%　風${w.wind_max == null ? 'は時間別予報を使わない日（3日より先）' : '最大' + esc(w.wind_max) + 'm/s'}　直近の雨の日${esc(r.rain_days)}日</p>
+  <p class="wx">${esc(longDate(d))}の予報：${esc(wxText(w))}　最高${esc(w.tmax)}℃／最低${esc(w.tmin)}℃　降水確率${esc(w.prob)}%　風${w.wind_max == null ? 'の予報が取れず中間の12点' : '最大' + esc(w.wind_max) + 'm/s（8〜15時）'}　直近の雨の日${esc(r.rain_days)}日</p>
   ${notes ? `<ul class="notes">${notes}</ul>` : ''}
   ${rawTable(s.raw, d)}`;
 }
@@ -294,9 +299,9 @@ function rawTable(all, d) {
   const dl = ds => { const [m, dd] = md(ds); return `${m}/${dd}(${WD[wdi(ds)]})`; };
   const v = x => x == null ? '–' : esc(x);
   const today = st.wk.today;
-  return `<details class="raw"><summary>予報の元の値を見る</summary><div class="tw"><table><thead><tr><th>日付</th><th>元</th><th>天気</th><th>最高/最低℃</th><th>雨mm</th><th>雪cm</th><th>降水確率</th></tr></thead><tbody>${
-    rows.map(r => `<tr class="${r.date === d ? 'cur' : ''}"><td>${dl(r.date)}</td><td>${r.date > F.addDays(today, F.WIND_DAYS_AHEAD) ? '世界' : '気象庁'}</td><td>${esc(WMO[r.wmo] ?? r.wmo ?? '–')}</td><td>${v(r.tmax)}/${v(r.tmin)}</td><td>${v(r.mm)}</td><td>${v(r.snow)}</td><td>${r.prob == null ? '–' : esc(r.prob) + '%'}</td></tr>`).join('')
-  }</tbody></table></div><p>太字が点数を出した日、その上が直近の雨を数えた前4日。「元」は予報のおおよその出どころ（4日先くらいまでは気象庁の5kmのモデル、その先は世界の予報モデル。自動選択なので目安）。</p></details>`;
+  return `<details class="raw"><summary>予報の元の値を見る</summary><div class="tw"><table><thead><tr><th>日付</th><th>元</th><th>天気</th><th>最高/最低℃</th><th>雨mm</th><th>雪cm</th><th>降水確率</th><th>風m/s</th></tr></thead><tbody>${
+    rows.map(r => `<tr class="${r.date === d ? 'cur' : ''}"><td>${dl(r.date)}</td><td>${r.date > F.addDays(today, F.MSM_DAYS_AHEAD) ? '世界' : '気象庁'}</td><td>${esc(WMO[r.wmo] ?? r.wmo ?? '–')}</td><td>${v(r.tmax)}/${v(r.tmin)}</td><td>${v(r.mm)}</td><td>${v(r.snow)}</td><td>${r.prob == null ? '–' : esc(r.prob) + '%'}</td><td>${v(r.wind)}</td></tr>`).join('')
+  }</tbody></table></div><p>太字が点数を出した日、その上が直近の雨を数えた前4日。風は8〜15時の最大。「元」は予報のおおよその出どころ（4日先くらいまでは気象庁の5kmのモデル、その先は世界の予報モデル。自動選択なので目安）。</p></details>`;
 }
 // 上の日付ボタン：週末（良い方の日）か、今日から7日先までの好きな日
 document.getElementById('dates').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (!b) return; st.mode = b.dataset.mode; st.cardDay = null; render(); });
