@@ -26,6 +26,14 @@ header{padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:10px}
 h2#lead{margin:4px 0 4px;font-size:clamp(26px,6.4vw,44px);line-height:1.1;font-weight:800}
 .meta{margin:0;color:var(--dim);font-size:14px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.dates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:12px}
+@media(min-width:700px){.dates{grid-template-columns:repeat(9,minmax(0,1fr))}}
+.dates button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:54px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.15;cursor:pointer}
+.dates .d1{font-size:14px;font-weight:700;white-space:nowrap}
+.dates .d2{font-size:13px;font-weight:800;border-radius:999px;padding:0 8px;min-width:2.6em;text-align:center}
+.dates button[aria-pressed=true]{border-color:var(--ink);background:#2e3d7a;box-shadow:inset 0 0 0 2px var(--ink)}
+.dates button.today .d1{text-decoration:underline;text-underline-offset:3px}
+.w6{color:#8fb4ff}.w0{color:#ff9a8a}
 .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
 .seg button{font:inherit;font-weight:600;color:var(--dim);background:none;border:0;border-radius:999px;min-height:40px;padding:0 16px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -60,8 +68,8 @@ main,.hw{max-width:1240px;margin:0 auto}
 .big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 2px}
 .big .num{font-size:52px;font-weight:800;line-height:1}
 .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
-.days{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
-.days button{font:inherit;text-align:left;background:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color:var(--dim);min-height:44px;cursor:pointer}
+.days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
+.days button{font:inherit;text-align:center;background:none;border:1px solid var(--line);border-radius:10px;padding:5px 2px;font-size:13px;color:var(--dim);min-height:48px;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.2}
 .days button.on{border-color:var(--ink);color:var(--ink);background:rgba(255,255,255,.06)}
 .days b{font-size:20px;font-family:sans-serif;color:var(--ink)}
 .items{display:grid;gap:7px;margin:0;padding:0;list-style:none}
@@ -93,6 +101,7 @@ main,.hw{max-width:1240px;margin:0 auto}
 .raw .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .raw table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}
 .raw th,.raw td{padding:4px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.raw tr.cur td{color:var(--ink);font-weight:700}
 .raw th:first-child,.raw td:first-child,.raw th:nth-child(2),.raw td:nth-child(2){text-align:left}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -103,10 +112,8 @@ main,.hw{max-width:1240px;margin:0 auto}
 <p class="app">週末指数</p>
 <h2 id="lead">最新の予報を取得しています</h2>
 <p class="meta" id="meta"></p>
+<div class="dates" id="dates" role="group" aria-label="表示する日"></div>
 <div class="bar">
-<div class="seg" role="group" aria-label="表示する日">
-<button id="m-best" aria-pressed="true">良い方の日</button><button id="m-sat" aria-pressed="false">土曜</button><button id="m-sun" aria-pressed="false">日曜</button>
-</div>
 <button id="reload" class="rl" type="button">予報を取り直す</button>
 </div>
 </div>
@@ -141,9 +148,9 @@ main,.hw{max-width:1240px;margin:0 auto}
 <h2 id="rank-title">ランキング</h2>
 <ol id="list"></ol>
 </section>
-<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。予報はOpen-Meteoの自動選択で、4日先くらいまでは気象庁の細かいモデル（5km）、その先は世界の予報モデルです。風は3日先までの時間別予報を使い、それより先の日は中間の12点です。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁ほか　v8</p>
-</main><script src="score.js?v=8"></script>
-<script src="forecast.js?v=8"></script>
+<p class="foot">点数は100点満点。風25・気温25（急な冷え込みは減点）・天気15・直近の雨15・冬の適性15・近さ5（寒い日は遠いほど減点）。開くたびにその時点の予報で計算します。上のボタンで、週末の良い方の日か、今日から7日先までの好きな日を選べます（ボタンの数字はその日の一番の点数）。予報はOpen-Meteoの自動選択で、4日先くらいまでは気象庁の細かいモデル（5km）、その先は世界の予報モデルです。風は3日先までの時間別予報を使い、それより先の日は中間の12点です。日吉ダムの貯水率は取れないので、その減点は入れていません。<br>天気データ: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）／気象庁ほか　v9</p>
+</main><script src="score.js?v=9"></script>
+<script src="forecast.js?v=9"></script>
 <script>
 {
 // 天気予報のような簡単な地図。北緯34.6度より南（和歌山）は縦を縮めて、9地点がすべて入るようにしている
@@ -153,15 +160,26 @@ const xy = (lat, lon) => [(lon - 135.12) * 833, lat >= 34.6 ? (35.40 - lat) * 10
 const PILL = {hikone: [760, 121], hiyoshi: [343, 165], biwako: [830, 356], uji: [680, 500], otsuka: [230, 470], shirokita: [190, 700], kizu: [580, 800], takayama: [855, 640], kinokawa: [300, 1010]};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const band = t => t >= 70 ? ['hi', '行く価値大'] : t >= 50 ? ['mid', 'まずまず'] : ['low', '厳しい'];
-const DAY = {sat: '土', sun: '日'};
-const SIDE = {otsuka: 'l', uji: 'r', kizu: 'b', shirokita: 't', hiyoshi: 'b', biwako: 'r', hikone: 'l', kinokawa: 'r', takayama: 'r'};
 const SHORT = {otsuka: '大塚', shirokita: '城北', kizu: '木津川', hiyoshi: '日吉', biwako: '南湖', hikone: '彦根', uji: '宇治', kinokawa: '紀の川', takayama: '高山'};
 const ITEMS = [['wind', '風', 25], ['temp', '気温', 25], ['sky', '天気', 15], ['rain', '直近の雨', 15], ['season', '冬の適性', 15], ['access', '近さ', 5]];
 const HOME = ['枚方', 34.8146, 135.6508];
 const COORD = Object.fromEntries(WkForecast.SPOT_COORDS.map(([k, la, lo]) => [k, [la, lo]]));
 const CACHE_KEY = 'wkidx:last';
-const APP_VER = 8;
-const st = {wk: null, mode: 'best', sel: null, cardDay: null, stale: '', busy: false};
+const APP_VER = 9;
+// mode: 'wk'＝週末の良い方の日、それ以外は日付（YYYY-MM-DD）。cardDay: 地点カードだけ別の日を見ているとき
+const st = {wk: null, mode: 'wk', sel: null, cardDay: null, stale: '', busy: false};
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const F = WkForecast;
+const md = ymd => ymd.split('-').slice(1).map(Number);
+const wdi = ymd => F.dow(ymd);
+const wdSpan = ymd => `<span class="w${wdi(ymd)}">${WD[wdi(ymd)]}</span>`;
+const shortDate = ymd => { const [, d] = md(ymd); return `${d}(${wdSpan(ymd)})`; };
+const longDate = ymd => { const [m, d] = md(ymd); return `${m}月${d}日(${WD[wdi(ymd)]})`; };
+function relDay(ymd) {
+  const t = st.wk.today;
+  return ymd === t ? '今日' : ymd === F.addDays(t, 1) ? '明日' : longDate(ymd);
+}
+const dayWord = ymd => { const w = WD[wdi(ymd)]; return (w === '土' || w === '日') && ymd >= st.wk.today && ymd <= F.addDays(st.wk.today, 6) ? `${w}曜` : longDate(ymd); };
 
 const WMO = {0: '快晴', 1: '晴れ', 2: '晴れ時々くもり', 3: 'くもり', 45: '霧', 48: '霧', 51: '霧雨', 53: '霧雨', 55: '霧雨', 56: '凍る霧雨', 57: '凍る霧雨',
   61: '雨', 63: '雨', 65: '強い雨', 66: '凍る雨', 67: '凍る雨', 71: '雪', 73: '雪', 75: '大雪', 77: '雪', 80: 'にわか雨', 81: 'にわか雨', 82: '強いにわか雨',
@@ -171,40 +189,58 @@ function wxText(w) {
   const mix = w.code != null && Math.floor(w.code / 100) !== 4 && w.code % 100 === 4;
   return base + (mix ? '・雪まじり' : '');
 }
-function dateLabel(wk) {
-  const md = ymd => { const [, m, d] = ymd.split('-').map(Number); return [m, d]; };
-  const [sm, sd] = md(wk.saturday), sun = WkForecast.addDays(wk.saturday, 1), [um, ud] = md(sun);
+function weekendLabel(wk) {
+  const [sm, sd] = md(wk.saturday), [um, ud] = md(wk.sunday);
   if (wk.sat_past) return `${um}月${ud}日(日)`;
   return `${sm}月${sd}日(土)・` + (um === sm ? '' : `${um}月`) + `${ud}日(日)`;
 }
-function score(s) {
-  if (st.mode === 'best') return {t: s.total, d: s.best};
-  const d = s.days[st.mode];
-  return d ? {t: d.total, d: st.mode} : {t: null, d: null};
+const wkDates = wk => (wk.sat_past ? [wk.sunday] : [wk.saturday, wk.sunday]);
+// 週末の良い方の日（同点なら土曜。雪で頭打ちの日より頭打ちでない日を優先）＝ score.js の compute と同じ選び方
+function bestWeekend(s) {
+  let best = null;
+  for (const d of wkDates(st.wk)) {
+    const a = s.days[d]; if (!a) continue;
+    if (best === null) { best = d; continue; }
+    const b = s.days[best];
+    if (a.total > b.total || (a.total === b.total && !a.capped && b.capped)) best = d;
+  }
+  return best;
 }
-const ranked = () => st.wk.spots.slice().sort((a, b) => (score(b).t ?? -1) - (score(a).t ?? -1));
+function score(s, mode) {
+  const m = mode || st.mode;
+  const d = m === 'wk' ? bestWeekend(s) : m;
+  return d && s.days[d] ? {t: s.days[d].total, d} : {t: null, d: null};
+}
+// 点数の高い順。同点は地点キーの降順（score.py の並びと同じ）
+const ranked = mode => st.wk.spots.slice().sort((a, b) => ((score(b, mode).t ?? -1) - (score(a, mode).t ?? -1)) || (b.key > a.key ? 1 : b.key < a.key ? -1 : 0));
 function towns() {
   const [hx, hy] = xy(HOME[1], HOME[2]);
   document.getElementById('towns').innerHTML = `<g class="home"><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="9"/><text x="${(hx + 16).toFixed(1)}" y="${(hy + 10).toFixed(1)}">${HOME[0]}</text></g>`;
 }
+function chips() {
+  const wk = st.wk;
+  const topOf = m => { const r = ranked(m)[0]; return r ? score(r, m).t : null; };
+  const chip = (m, l1, cls, label) => {
+    const t = topOf(m), [c] = band(t ?? 0);
+    return `<button type="button" data-mode="${m}" class="${cls}" aria-pressed="${st.mode === m}" aria-label="${esc(label)}${t == null ? '' : ' 一番' + t + '点'}"><span class="d1">${l1}</span><span class="d2 c-${c}">${t ?? '–'}</span></button>`;
+  };
+  document.getElementById('dates').innerHTML = (wk.sat_past ? '' : chip('wk', '週末', '', '週末の良い方の日'))
+    + wk.dates.filter(d => wk.spots.some(s => s.days[d])).map(d => chip(d, shortDate(d), d === wk.today ? 'today' : '', longDate(d))).join('');
+}
 function render() {
   const wk = st.wk;
-  if (wk.sat_past && st.mode === 'sat') st.mode = 'best';
+  if (st.mode !== 'wk' && !wk.spots.some(s => s.days[st.mode])) st.mode = 'wk';
+  if (st.mode === 'wk' && wk.sat_past) st.mode = wk.today; // 日曜は週末＝今日なので、今日のボタンにする
   const list = ranked();
   if (!st.sel || !wk.spots.some(s => s.key === st.sel)) st.sel = list[0].key;
   const top = list[0], ts = score(top);
-  const when = wk.sat_past ? '今日' : '今週末';
   const lead = document.getElementById('lead'); lead.className = '';
-  lead.textContent = st.mode === 'best'
-    ? (wk.sat_past ? `今日は${top.name}が${top.total}点で一番です` : `${when}は${top.name}の${DAY[top.best]}曜が${top.total}点で一番です`)
-    : `${DAY[st.mode]}曜は${top.name}が${ts.t}点で一番です`;
-  document.getElementById('meta').innerHTML = `${esc(dateLabel(wk))}の予報　${esc(wk.fetched)}に取得` + (st.stale ? `<br><span class="stale">${esc(st.stale)}</span>` : '');
-  for (const m of ['best', 'sat', 'sun']) {
-    const b = document.getElementById('m-' + m);
-    b.setAttribute('aria-pressed', String(st.mode === m));
-    b.disabled = m === 'sat' && !!wk.sat_past;
-  }
-  document.getElementById('rank-title').textContent = st.mode === 'best' ? 'ランキング（良い方の日）' : `ランキング（${DAY[st.mode]}曜）`;
+  lead.textContent = st.mode === 'wk'
+    ? (wk.sat_past ? `今日は${top.name}が${ts.t}点で一番です` : `今週末は${top.name}の${WD[wdi(ts.d)]}曜が${ts.t}点で一番です`)
+    : `${relDay(st.mode)}は${top.name}が${ts.t}点で一番です`;
+  document.getElementById('meta').innerHTML = `${esc(st.mode === 'wk' ? weekendLabel(wk) : longDate(st.mode))}の予報　${esc(wk.fetched)}に取得` + (st.stale ? `<br><span class="stale">${esc(st.stale)}</span>` : '');
+  chips();
+  document.getElementById('rank-title').textContent = st.mode === 'wk' ? (wk.sat_past ? 'ランキング（今日）' : 'ランキング（週末の良い方の日）') : `ランキング（${longDate(st.mode)}）`;
   const map = document.getElementById('map');
   map.querySelectorAll('.mk').forEach(e => e.remove());
   const COL = {hi: 'var(--hi)', mid: 'var(--mid)', low: 'var(--low)'};
@@ -225,40 +261,47 @@ function render() {
   document.getElementById('leaders').innerHTML = lines;
   document.getElementById('list').innerHTML = list.map((s, i) => {
     const {t, d} = score(s); const [c, word] = band(t ?? 0);
-    const other = Object.keys(s.days).filter(k => k !== d).map(k => `${DAY[k]}${s.days[k].total}点`).join('');
-    return `<li tabindex="0" data-k="${esc(s.key)}" class="${s.key === st.sel ? 'sel' : ''}"><span class="num">${i + 1}</span><div><div class="nm">${esc(s.name)}</div><div class="sub">${st.mode === 'best' && !wk.sat_past ? DAY[d] + '曜が良い・' : ''}${word}${st.mode === 'best' && other ? '（' + other + '）' : ''}</div><div class="rb c-${c}" style="width:${Math.max(4, t ?? 0)}%"></div></div><span class="sc">${t ?? '–'}</span></li>`;
+    let sub = word;
+    if (st.mode === 'wk' && !wk.sat_past && d) {
+      const other = wkDates(wk).filter(k => k !== d && s.days[k]).map(k => `${WD[wdi(k)]}${s.days[k].total}点`).join('');
+      sub = `${WD[wdi(d)]}曜が良い・${word}` + (other ? `（${other}）` : '');
+    }
+    return `<li tabindex="0" data-k="${esc(s.key)}" class="${s.key === st.sel ? 'sel' : ''}"><span class="num">${i + 1}</span><div><div class="nm">${esc(s.name)}</div><div class="sub">${sub}</div><div class="rb c-${c}" style="width:${Math.max(4, t ?? 0)}%"></div></div><span class="sc">${t ?? '–'}</span></li>`;
   }).join('');
   card();
 }
 function card() {
   const s = st.wk.spots.find(x => x.key === st.sel);
-  let {t, d} = score(s);
-  if (st.cardDay && s.days[st.cardDay]) { d = st.cardDay; t = s.days[d].total; }
-  const r = s.days[d], [c, word] = band(t), w = r.weather || {};
+  let {d} = score(s);
+  if (st.cardDay && s.days[st.cardDay]) d = st.cardDay;
+  if (!d || !s.days[d]) d = Object.keys(s.days).sort()[0];
+  const r = s.days[d], t = r.total, [c, word] = band(t), w = r.weather || {};
   const notes = r.notes.map(n => `<li class="${/凍結|頭打ち/.test(n) ? 'warn' : ''}">${esc(n)}</li>`).join('');
+  const label = dayWord(d);
   document.getElementById('card').innerHTML = `
   <h3>${esc(s.name)}</h3>
-  <div class="big"><span class="num">${t}</span><span>点</span><span class="pill c-${c}">${word}</span><span style="color:var(--dim)">${DAY[d]}曜の点数</span></div>
-  <div class="days" role="group" aria-label="表示する日">${['sat', 'sun'].filter(k => s.days[k]).map(k => `<button type="button" data-day="${k}" aria-pressed="${k === d}" class="${k === d ? 'on' : ''}">${DAY[k]}曜 <b>${s.days[k].total}</b>点</button>`).join('')}</div>
+  <div class="big"><span class="num">${t}</span><span>点</span><span class="pill c-${c}">${word}</span><span style="color:var(--dim)">${esc(relDay(d) === '今日' || relDay(d) === '明日' ? relDay(d) : label)}の点数</span></div>
+  <div class="days" role="group" aria-label="この地点の日ごとの点数">${st.wk.dates.filter(k => s.days[k]).map(k => `<button type="button" data-day="${k}" aria-pressed="${k === d}" aria-label="${esc(longDate(k))} ${s.days[k].total}点" class="${k === d ? 'on' : ''}"><span>${shortDate(k)}</span><b>${s.days[k].total}</b></button>`).join('')}</div>
   <ul class="items">${ITEMS.map(([k, n, max]) => { const v = r[k]; return `<li><span>${n}</span><div class="track"><div class="fill" style="width:${Math.max(0, v) / max * 100}%"></div></div><span class="v">${v}/${max}</span></li>`; }).join('')}</ul>
-  <p class="wx">${DAY[d]}曜の予報：${esc(wxText(w))}　最高${esc(w.tmax)}℃／最低${esc(w.tmin)}℃　降水確率${esc(w.prob)}%　風${w.wind_max == null ? 'は時間別予報を使わない日（3日より先）' : '最大' + esc(w.wind_max) + 'm/s'}　直近の雨の日${esc(r.rain_days)}日</p>
+  <p class="wx">${esc(longDate(d))}の予報：${esc(wxText(w))}　最高${esc(w.tmax)}℃／最低${esc(w.tmin)}℃　降水確率${esc(w.prob)}%　風${w.wind_max == null ? 'は時間別予報を使わない日（3日より先）' : '最大' + esc(w.wind_max) + 'm/s'}　直近の雨の日${esc(r.rain_days)}日</p>
   ${notes ? `<ul class="notes">${notes}</ul>` : ''}
-  ${rawTable(s.raw)}`;
+  ${rawTable(s.raw, d)}`;
 }
-const WD = ['日', '月', '火', '水', '木', '金', '土'];
-function rawTable(rows) {
-  if (!rows || !rows.length) return '';
-  const dl = ds => { const [y, m, d] = ds.split('-').map(Number); return `${m}/${d}(${WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`; };
+// 選んだ日とその前4日（直近の雨の判定に使う日）の元の値
+function rawTable(all, d) {
+  const rows = (all || []).filter(r => r.date >= F.addDays(d, -4) && r.date <= d);
+  if (!rows.length) return '';
+  const dl = ds => { const [m, dd] = md(ds); return `${m}/${dd}(${WD[wdi(ds)]})`; };
   const v = x => x == null ? '–' : esc(x);
-  const today = WkForecast.todayJST();
+  const today = st.wk.today;
   return `<details class="raw"><summary>予報の元の値を見る</summary><div class="tw"><table><thead><tr><th>日付</th><th>元</th><th>天気</th><th>最高/最低℃</th><th>雨mm</th><th>雪cm</th><th>降水確率</th></tr></thead><tbody>${
-    rows.map(r => `<tr><td>${dl(r.date)}</td><td>${r.date > WkForecast.addDays(today, WkForecast.WIND_DAYS_AHEAD) ? '世界' : '気象庁'}</td><td>${esc(WMO[r.wmo] ?? r.wmo ?? '–')}</td><td>${v(r.tmax)}/${v(r.tmin)}</td><td>${v(r.mm)}</td><td>${v(r.snow)}</td><td>${r.prob == null ? '–' : esc(r.prob) + '%'}</td></tr>`).join('')
-  }</tbody></table></div><p>「元」は予報のおおよその出どころ（4日先くらいまでは気象庁の5kmのモデル、その先は世界の予報モデル。自動選択なので目安）。</p></details>`;
+    rows.map(r => `<tr class="${r.date === d ? 'cur' : ''}"><td>${dl(r.date)}</td><td>${r.date > F.addDays(today, F.WIND_DAYS_AHEAD) ? '世界' : '気象庁'}</td><td>${esc(WMO[r.wmo] ?? r.wmo ?? '–')}</td><td>${v(r.tmax)}/${v(r.tmin)}</td><td>${v(r.mm)}</td><td>${v(r.snow)}</td><td>${r.prob == null ? '–' : esc(r.prob) + '%'}</td></tr>`).join('')
+  }</tbody></table></div><p>太字が点数を出した日、その上が直近の雨を数えた前4日。「元」は予報のおおよその出どころ（4日先くらいまでは気象庁の5kmのモデル、その先は世界の予報モデル。自動選択なので目安）。</p></details>`;
 }
-function setMode(m) { st.mode = m; st.cardDay = null; render(); }
-// 地点カードの「土曜○点／日曜○点」をタップすると、その日の内訳に切り替える
+// 上の日付ボタン：週末（良い方の日）か、今日から7日先までの好きな日
+document.getElementById('dates').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (!b) return; st.mode = b.dataset.mode; st.cardDay = null; render(); });
+// 地点カードの日ごとの点数をタップすると、その日の内訳に切り替える
 document.getElementById('card').addEventListener('click', e => { const b = e.target.closest('button[data-day]'); if (!b) return; st.cardDay = b.dataset.day; card(); });
-for (const m of ['best', 'sat', 'sun']) document.getElementById('m-' + m).addEventListener('click', () => setMode(m));
 document.getElementById('list').addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; st.sel = li.dataset.k; st.cardDay = null; render(); if (innerWidth < 900) document.getElementById('map').scrollIntoView({behavior: 'smooth', block: 'start'}); });
 document.getElementById('list').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); } });
 
@@ -266,19 +309,24 @@ function timeLabel(now) {
   const f = new Intl.DateTimeFormat('ja-JP', {timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
   return f.format(now);
 }
-// 予報を取り、その場で指数を計算する
+// 予報を取り、今日から7日先までの各日をその場で採点する（1日ごとの計算は score.js の scoreDay＝score.py と同じ）
 function compute(raw, now) {
-  const today = WkForecast.todayJST(now);
-  const input = WkForecast.buildInput(raw.jma, raw.prob, today, timeLabel(now));
-  const wk = WkScore.toResult(input, WkScore.compute(input));
-  wk.saturday = input.saturday; wk.sat_past = input.sat_past;
-  for (const s of wk.spots) for (const [d, r] of Object.entries(s.days)) {
-    const day = input.spots[s.key][d];
-    if (day.prob_missing) r.notes.push('降水確率が取れず、中間の40%で計算');
-    if (s.key === 'hiyoshi') r.notes.push('貯水率はこのアプリでは取れないため、その減点は入れていない');
-  }
-  for (const s of wk.spots) s.raw = input.spots[s.key].raw || [];
-  return wk;
+  const today = F.todayJST(now);
+  const input = F.buildDays(raw.jma, raw.prob, today, timeLabel(now));
+  const WK = ['code', 'tmax', 'tmin', 'prob', 'wind_max'];
+  const spots = Object.entries(input.spots).map(([key, v]) => {
+    const days = {};
+    for (const [ds, day] of Object.entries(v.days)) {
+      const r = WkScore.scoreDay(key, day, v.storage_drop);
+      r.weather = Object.fromEntries(WK.map(k => [k, day[k] ?? null]));
+      if (day.wmo != null) r.weather.wmo = day.wmo;
+      if (day.prob_missing) r.notes.push('降水確率が取れず、中間の40%で計算');
+      if (key === 'hiyoshi') r.notes.push('貯水率はこのアプリでは取れないため、その減点は入れていない');
+      days[ds] = r;
+    }
+    return {key, name: WkScore.SPOTS[key][0], days, raw: v.raw};
+  });
+  return {ver: APP_VER, today, dates: input.dates, saturday: input.sat, sunday: input.sun, sat_past: input.sat_past, fetched: input.fetched, spots};
 }
 async function load() {
   if (st.busy) return;
@@ -294,7 +342,7 @@ async function load() {
   } catch (e) {
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (_) {}
-    if (cached && cached.spots) {
+    if (cached && cached.spots && cached.ver === APP_VER) {
       st.wk = cached;
       st.stale = navigator.onLine === false ? 'オフラインのため、前回取得した結果を表示しています' : '予報を取得できなかったため、前回取得した結果を表示しています';
       render();
@@ -313,8 +361,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Date.now() - lastLoad > 30 * 60 * 1000) { lastLoad = Date.now(); load(); }
 });
 towns();
-// 前回の結果があれば先に出しておき、裏で最新の予報に入れ替える
-try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c && c.spots) { st.wk = c; st.stale = '最新の予報を取得しています…'; render(); } } catch (e) {}
+// 前回の結果があれば先に出しておき、裏で最新の予報に入れ替える（v8までの形の保存分は使わない）
+try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c && c.spots && c.ver === APP_VER) { st.wk = c; st.stale = '最新の予報を取得しています…'; render(); } } catch (e) {}
 load();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

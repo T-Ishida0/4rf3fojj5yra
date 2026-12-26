@@ -120,6 +120,39 @@ function rawRows(j, p, sat, sun) {
   return rows;
 }
 
+// 確認用: 任意の期間の予報の元の値（from〜to）
+function rawRange(j, p, from, to) {
+  const rows = [], D = j.daily;
+  for (let ds = from; ds <= to; ds = addDays(ds, 1)) {
+    const i = D.time.indexOf(ds);
+    if (i < 0) continue;
+    const k = p ? p.daily.time.indexOf(ds) : -1;
+    const r1 = x => x == null ? null : Math.round(x * 10) / 10;
+    rows.push({date: ds, wmo: D.weather_code[i], tmax: r1(D.temperature_2m_max[i]), tmin: r1(D.temperature_2m_min[i]),
+      mm: r1(D.precipitation_sum[i]), snow: D.snowfall_sum ? r1(D.snowfall_sum[i]) : null,
+      prob: k >= 0 ? p.daily.precipitation_probability_max[k] : null});
+  }
+  return rows;
+}
+
+// v9: 今日から DAYS_AHEAD 日先までの各日の入力を作る（日付 YYYY-MM-DD ごと）。週末の土日もこの中に入る
+const DAYS_AHEAD = 7;
+function buildDays(jmaList, probList, today, fetchedLabel) {
+  const wk = weekend(today);
+  const dates = [];
+  for (let n = 0; n <= DAYS_AHEAD; n++) dates.push(addDays(today, n));
+  const spots = {};
+  SPOT_COORDS.forEach(([key], n) => {
+    const j = jmaList[n], p = probList ? probList[n] : null;
+    const idxOf = {}; j.daily.time.forEach((t, i) => { idxOf[t] = i; });
+    const days = {};
+    for (const ds of dates) { const v = dayInput(j, p, idxOf, ds, today); if (v) days[ds] = v; }
+    if (!Object.keys(days).length) return;
+    spots[key] = {days, storage_drop: key === 'hiyoshi' ? null : undefined, raw: rawRange(j, p, addDays(today, -4), dates[dates.length - 1])};
+  });
+  return {today, dates, sat: wk.sat, sun: wk.sun, sat_past: wk.satPast, fetched: fetchedLabel, spots};
+}
+
 // 応答（7地点の配列）から score.js の入力を作る
 function buildInput(jmaList, probList, today, fetchedLabel) {
   const wk = weekend(today);
@@ -149,6 +182,6 @@ async function fetchAll(signal) {
   return {jma: main, prob: main};
 }
 
-const api = {SPOT_COORDS, urls, todayJST, addDays, weekend, toWnCode, dayInput, buildInput, fetchAll, WIND_DAYS_AHEAD};
+const api = {SPOT_COORDS, urls, todayJST, addDays, dow, weekend, toWnCode, dayInput, buildInput, buildDays, rawRange, fetchAll, WIND_DAYS_AHEAD, DAYS_AHEAD};
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.WkForecast = api;
 })(typeof self !== 'undefined' ? self : this);
