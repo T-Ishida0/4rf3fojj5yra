@@ -55,6 +55,16 @@ function rainPts(days) {
   const r = days.filter(d => (d.mm != null && d.mm >= 5) || (d.prob != null && d.prob >= 60)).length;
   return [({0: 15, 1: 10, 2: 6})[r] ?? 2, r];
 }
+// v11（本人の指摘「この気温でこの点数は高い」2026-12-26）: 寒い日は、風・天気・雨・冬の適性・近さの点を割り引く。
+// 平均気温（(最高+最低)/2）が2℃以下で0.6倍、10℃以上で割引なし、その間は直線で。気温の点はそのまま。
+// 冬は水温が一番効くので、晴れて風がなくても寒ければ高い点にならないようにする。PWAだけの扱い（score.py・木曜の定期実行は従来どおり）
+const COLD_LO = 2, COLD_HI = 10, COLD_MIN = 0.6;
+function coldFactor(tmax, tmin) {
+  const avg = (tmax + tmin) / 2;
+  if (avg <= COLD_LO) return COLD_MIN;
+  if (avg >= COLD_HI) return 1;
+  return Math.round((COLD_MIN + (1 - COLD_MIN) * (avg - COLD_LO) / (COLD_HI - COLD_LO)) * 100) / 100;
+}
 function scoreDay(key, day, storageDrop) {
   const [, season, access, sheltered, rainBonus] = SPOTS[key];
   let w = day.wind_max;
@@ -67,8 +77,11 @@ function scoreDay(key, day, storageDrop) {
   pr = Math.min(15, pr + rainBonus);
   if (storageDrop != null && storageDrop >= 5) pr = Math.max(0, pr - 5);
   const [pa, coldLabel, avg] = accessPts(access, day.tmax, day.tmin);
-  let total = Math.max(0, pw + pt + ps + pr + season + pa);
+  const cf = coldFactor(day.tmax, day.tmin);
+  const others = pw + ps + pr + season + pa;
+  let total = Math.max(0, pt + pyRound(others * cf));
   const notes = [];
+  if (cf < 1) notes.push(`平均気温${avg}℃と寒いので、気温以外の点（${others}点）を${cf}倍にして${pyRound(others * cf)}点`);
   if (pen) notes.push(`2日前より${drop}℃冷え込む（気温から${pen}点減点）`);
   if (day.prev2 == null) notes.push('2日前の気温がなく冷え込みの減点なし');
   if (day.wind_max == null) notes.push('風の時間別予報がまだ出ていない（中間点12点で計算）');
@@ -79,7 +92,7 @@ function scoreDay(key, day, storageDrop) {
   } else if (day.tmin <= -3) {
     notes.push('朝の冷え込みが強く路面凍結に注意');
   }
-  return {capped: unsafe, total, wind: pw, temp: pt, sky: ps, rain: pr, rain_days: r,
+  return {capped: unsafe, total, cold_factor: cf, others, wind: pw, temp: pt, sky: ps, rain: pr, rain_days: r,
           season, access: pa, cold: coldLabel, avg, notes};
 }
 // 各地点の土日を採点し、指数の高い順に並べる（score.py の compute と同じ並び）
@@ -115,6 +128,6 @@ function toResult(data, rows) {
   });
   return {weekend: data.weekend ?? null, fetched: data.fetched ?? null, spots};
 }
-const api = {SPOTS, scoreDay, compute, toResult, windPts, tmaxPts, tminPts, skyPts, rainPts, accessPts, isSnow, fmt};
+const api = {SPOTS, scoreDay, coldFactor, compute, toResult, windPts, tmaxPts, tminPts, skyPts, rainPts, accessPts, isSnow, fmt};
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.WkScore = api;
 })(typeof self !== 'undefined' ? self : this);
